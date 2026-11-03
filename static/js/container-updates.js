@@ -797,6 +797,13 @@ function showContainerUpdateSettings() {
                         <label for="auto-update-hour">Run at hour (0-23, Composr's local time):</label>
                         <input type="number" id="auto-update-hour" value="${settings.auto_update_hour ?? 4}" min="0" max="23">
                     </div>
+                    
+                    <div style="margin-top: 1rem;">
+                        <label for="auto-update-exclude">Never auto-update these containers:</label>
+                        <input type="text" id="auto-update-exclude" value="${(settings.auto_update_exclude_containers || []).join(', ')}" 
+                               placeholder="immich_server, caddy">
+                        <small>Exact container names, comma-separated. They still show updates; update them by hand.</small>
+                    </div>
                 </div>
                 
                 <div class="form-group repull-section" style="background: var(--bg-secondary); padding: 1rem; border-radius: 0.25rem; margin: 1.5rem 0;">
@@ -882,6 +889,8 @@ async function saveContainerUpdateSettings() {
             // ADD THESE NEW SETTINGS
             auto_update_enabled: document.getElementById('auto-update-enabled').checked,
             auto_update_hour: parseInt(document.getElementById('auto-update-hour').value),
+            auto_update_exclude_containers: document.getElementById('auto-update-exclude').value
+                .split(',').map(p => p.trim()).filter(p => p),
             
             scheduled_repull_enabled: document.getElementById('scheduled-repull-enabled').checked,
             repull_interval_hours: parseInt(document.getElementById('repull-interval-hours').value),

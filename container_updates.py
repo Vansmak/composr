@@ -7,6 +7,7 @@ import logging
 import requests
 import subprocess
 import shutil
+import socket
 import re
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
@@ -36,6 +37,9 @@ class ContainerUpdateManager:
             'auto_update_enabled': False,  # Safer default
             'auto_update_schedule': 'manual',  # manual, daily, weekly
             'auto_update_hour': 4,  # local hour (container TZ) for the nightly run
+            # Never auto-updated (exact container names) - still checked and shown, and
+            # can be updated by hand. Immich ships breaking changes in normal releases.
+            'auto_update_exclude_containers': ['immich_server', 'immich_machine_learning'],
             'exclude_patterns': ['dev', 'test'],  # Skip these tags
             'exclude_container_patterns': [],  # Skip containers matching these name patterns
             'include_patterns': ['stable', 'main', 'prod', r'^\d+\.\d+\.\d+$'],  # Add version regex
@@ -1128,6 +1132,11 @@ class ContainerUpdateManager:
             return 'not running'
         if not container.get('is_compose_managed'):
             return 'not managed by a compose file - update manually'
+        if container['name'] in self.settings.get('auto_update_exclude_containers', []):
+            return 'on the never-auto-update list'
+        if container['host'] == 'local' and container['id'] == socket.gethostname()[:len(container['id'])]:
+            # Recreating Composr would kill this run halfway through
+            return 'this is Composr itself'
         return None
 
     def refresh_container(self, container_id: str, host: str, host_manager) -> Dict:
