@@ -14,6 +14,8 @@ import docker
 import yaml
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from functions import resolve_compose_file_path
+
 logger = logging.getLogger(__name__)
 
 class ContainerUpdateManager:
@@ -720,26 +722,32 @@ class ContainerUpdateManager:
                     'error': 'Missing compose metadata'
                 }
 
-            if not os.path.exists(config_file):
+            # The label reflects wherever docker-compose was actually invoked from on
+            # the host (e.g. /home/joe/docker/media/docker-compose.yml); this app sees
+            # that same directory tree at self.compose_dir instead (e.g. /app/docker),
+            # so the raw label path won't exist here even though the file does - resolve
+            # it the same way the rest of the app does rather than checking it directly.
+            resolved_config_file = resolve_compose_file_path(config_file, self.compose_dir, self.extra_compose_dirs, logger)
+            if not resolved_config_file:
                 return {
                     'success': False,
                     'error': f'Compose file not found: {config_file}'
                 }
 
             # Update the compose file
-            update_result = self.update_compose_file_image(config_file, service, target_tag)
+            update_result = self.update_compose_file_image(resolved_config_file, service, target_tag)
 
             if not update_result['success']:
                 return update_result
 
             # Deploy the updated compose
-            deploy_result = self.deploy_updated_compose(config_file, service, host, host_manager)
+            deploy_result = self.deploy_updated_compose(resolved_config_file, service, host, host_manager)
 
             # Nothing was recreated, so put the compose file back the way it was
             # rather than leaving it pointing at an image that never pulled.
             if deploy_result.get('pull_failed'):
-                shutil.copyfile(update_result['backup_file'], config_file)
-                logger.info(f"Restored {config_file} after failed pull for {service}")
+                shutil.copyfile(update_result['backup_file'], resolved_config_file)
+                logger.info(f"Restored {resolved_config_file} after failed pull for {service}")
 
             return deploy_result
 
@@ -1249,12 +1257,18 @@ class ContainerUpdateManager:
             service = labels.get('com.docker.compose.service')
             config_file = labels.get('com.docker.compose.project.config_files')
 
-            if not all([project, service, config_file]) or not os.path.exists(config_file):
+            if not all([project, service, config_file]):
                 return {'success': False, 'error': 'Missing compose metadata or file'}
 
+            # See update_compose_container for why the raw label path needs resolving
+            # against self.compose_dir rather than checking it directly.
+            resolved_config_file = resolve_compose_file_path(config_file, self.compose_dir, self.extra_compose_dirs, logger)
+            if not resolved_config_file:
+                return {'success': False, 'error': f'Compose file not found: {config_file}'}
+
             # Use compose to pull and recreate
-            compose_dir = os.path.dirname(config_file)
-            compose_filename = os.path.basename(config_file)
+            compose_dir = os.path.dirname(resolved_config_file)
+            compose_filename = os.path.basename(resolved_config_file)
 
             # Setup environment
             env = os.environ.copy()
