@@ -6,6 +6,7 @@ import time
 import logging
 import requests
 import subprocess
+import shutil
 import re
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
@@ -722,7 +723,15 @@ class ContainerUpdateManager:
                 return update_result
 
             # Deploy the updated compose
-            return self.deploy_updated_compose(config_file, service, host, host_manager)
+            deploy_result = self.deploy_updated_compose(config_file, service, host, host_manager)
+
+            # Nothing was recreated, so put the compose file back the way it was
+            # rather than leaving it pointing at an image that never pulled.
+            if deploy_result.get('pull_failed'):
+                shutil.copyfile(update_result['backup_file'], config_file)
+                logger.info(f"Restored {config_file} after failed pull for {service}")
+
+            return deploy_result
 
         except Exception as e:
             logger.error(f"Failed to update compose container: {e}")
@@ -873,8 +882,16 @@ class ContainerUpdateManager:
                 timeout=300
             )
 
+            # A failed pull must fail the update: recreating anyway just restarts the
+            # same old image and reports success, so the update never happens and
+            # the "update available" flag never clears.
             if pull_result.returncode != 0:
-                logger.warning(f"Pull warnings: {pull_result.stderr}")
+                logger.error(f"Pull failed for {service}: {pull_result.stderr}")
+                return {
+                    'success': False,
+                    'pull_failed': True,
+                    'error': f'Image pull failed for {service} - container left unchanged: {pull_result.stderr.strip()}'
+                }
 
             # Recreate the service
             up_cmd = ['docker-compose', '-f', compose_filename, 'up', '-d', '--force-recreate', service]
