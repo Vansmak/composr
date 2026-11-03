@@ -4727,46 +4727,45 @@ def start_container_update_checker():
 
         while True:
             try:
+                # Settings are saved by whichever worker handled the request, so this
+                # worker's in-memory copy goes stale - re-read the file every pass.
+                container_update_manager.settings = container_update_manager.load_settings()
                 settings = container_update_manager.settings
-                
-                if not settings['auto_check_enabled']:
-                    time.sleep(3600)  # Check settings every hour
-                    continue
-                
-                # Check if it's time for an update check
-                last_check = container_update_manager.load_update_cache().get('last_check', 0)
-                check_interval = settings['check_interval_hours'] * 3600
-                
-                if time.time() - last_check >= check_interval:
-                    logger.info("Performing scheduled container update check")
-                    
+
+                if settings['auto_check_enabled']:
+                    # Check if it's time for an update check
+                    last_check = container_update_manager.load_update_cache().get('last_check', 0)
+                    check_interval = settings['check_interval_hours'] * 3600
+
+                    if time.time() - last_check >= check_interval:
+                        logger.info("Performing scheduled container update check")
+                        try:
+                            containers = container_update_manager.get_all_containers_with_images(host_manager)
+                            if containers:
+                                update_results = container_update_manager.check_for_container_updates(containers)
+
+                                if update_results['updates_available'] > 0 and settings['notify_on_updates']:
+                                    logger.info(f"Found {update_results['updates_available']} container updates available")
+                        except Exception as e:
+                            logger.error(f"Scheduled update check failed: {e}")
+
+                # Nightly auto-update, once per night during the configured hour
+                if container_update_manager.auto_update_due():
+                    logger.info("Performing nightly auto-update...")
                     try:
-                        # First, do the regular update check
-                        containers = container_update_manager.get_all_containers_with_images(host_manager)
-                        if containers:
-                            update_results = container_update_manager.check_for_container_updates(containers)
-                            
-                            if update_results['updates_available'] > 0 and settings['notify_on_updates']:
-                                logger.info(f"Found {update_results['updates_available']} container updates available")
-                        
-                        # Then, perform auto-maintenance if enabled
-                        if settings.get('auto_update_enabled') or settings.get('scheduled_repull_enabled'):
-                            logger.info("Performing automatic maintenance...")
-                            auto_result = container_update_manager.perform_auto_updates(host_manager)
-                            
-                            if auto_result['auto_updates'] > 0 or auto_result['repulls'] > 0:
-                                logger.info(f"Auto-maintenance: {auto_result['auto_updates']} updates, {auto_result['repulls']} repulls")
-                                
+                        auto_result = container_update_manager.perform_auto_updates(host_manager)
+                        container_update_manager.mark_auto_update_run(auto_result)
+                        logger.info(f"Nightly auto-update: {auto_result}")
                     except Exception as e:
-                        logger.error(f"Scheduled maintenance failed: {e}")
-                
-                # Sleep for 1 hour before checking again
-                time.sleep(3600)
-                
+                        logger.error(f"Nightly auto-update failed: {e}")
+
+                # Wake often enough not to miss the nightly hour
+                time.sleep(600)
+
             except Exception as e:
                 logger.error(f"Update checker worker error: {e}")
-                time.sleep(3600)
-    
+                time.sleep(600)
+
     # Start the background thread
     update_thread = threading.Thread(target=update_checker_worker, daemon=True)
     update_thread.start()

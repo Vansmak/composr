@@ -25,6 +25,9 @@ class ContainerUpdateManager:
         self.metadata_dir = metadata_dir
         self.update_cache_file = os.path.join(metadata_dir, 'container_updates_cache.json')
         self.update_settings_file = os.path.join(metadata_dir, 'container_update_settings.json')
+        # Kept apart from the settings file: every settings save writes the whole
+        # settings dict back from a worker's in-memory copy, which would clobber it.
+        self.auto_update_state_file = os.path.join(metadata_dir, 'auto_update_state.json')
 
         self.default_settings = {
             'auto_check_enabled': True,
@@ -32,6 +35,7 @@ class ContainerUpdateManager:
             'notify_on_updates': True,
             'auto_update_enabled': False,  # Safer default
             'auto_update_schedule': 'manual',  # manual, daily, weekly
+            'auto_update_hour': 4,  # local hour (container TZ) for the nightly run
             'auto_update_tags': ['stable', 'prod'],
             'exclude_patterns': ['dev', 'test'],  # Skip these tags
             'exclude_container_patterns': [],  # Skip containers matching these name patterns
@@ -65,6 +69,39 @@ class ContainerUpdateManager:
                 json.dump(self.settings, f, indent=2)
         except Exception as e:
             logger.error(f"Failed to save container update settings: {e}")
+
+    def load_auto_update_state(self) -> Dict:
+        try:
+            if os.path.exists(self.auto_update_state_file):
+                with open(self.auto_update_state_file, 'r') as f:
+                    return json.load(f)
+        except Exception as e:
+            logger.error(f"Failed to load auto-update state: {e}")
+        return {}
+
+    def save_auto_update_state(self, state: Dict):
+        try:
+            with open(self.auto_update_state_file, 'w') as f:
+                json.dump(state, f, indent=2)
+        except Exception as e:
+            logger.error(f"Failed to save auto-update state: {e}")
+
+    def auto_update_due(self) -> bool:
+        """True once per night, during the configured local hour. A night
+        missed because Composr was down is skipped, not run late in the day."""
+        if not self.settings.get('auto_update_enabled', False):
+            return False
+        now = datetime.now()
+        if now.hour != int(self.settings.get('auto_update_hour', 4)):
+            return False
+        return self.load_auto_update_state().get('last_run_date') != now.date().isoformat()
+
+    def mark_auto_update_run(self, result: Dict):
+        self.save_auto_update_state({
+            'last_run_date': datetime.now().date().isoformat(),
+            'last_run': time.time(),
+            'last_result': result
+        })
 
     def get_all_containers_with_images(self, host_manager) -> List[Dict]:
         """Get all containers with their current image information"""
