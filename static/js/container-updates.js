@@ -784,20 +784,18 @@ function showContainerUpdateSettings() {
 
                 <!-- ADD THESE TWO NEW SECTIONS -->
                 <div class="form-group auto-update-section" style="background: var(--bg-secondary); padding: 1rem; border-radius: 0.25rem; margin: 1.5rem 0;">
-                    <h4 style="margin: 0 0 1rem 0; color: var(--accent-success);">🤖 Auto-Safe Updates</h4>
+                    <h4 style="margin: 0 0 1rem 0; color: var(--accent-success);">🌙 Nightly Auto-Update</h4>
                     <label class="checkbox-label">
                         <input type="checkbox" id="auto-update-enabled" ${settings.auto_update_enabled ? 'checked' : ''}>
-                        Automatically apply safe updates (patch versions only)
+                        Automatically update containers that have an update available, once a night
                     </label>
                     <small style="display: block; margin-top: 0.5rem; color: var(--text-secondary);">
-                        Only updates like 1.2.3 → 1.2.4. Skips 1.2.x → 1.3.x or 2.x.x changes.
+                        Only running, compose-managed containers. One at a time; if the new image can't be downloaded, the container is left as it is.
                     </small>
                     
                     <div style="margin-top: 1rem;">
-                        <label for="auto-update-tags">Auto-update only these tags:</label>
-                        <input type="text" id="auto-update-tags" value="${(settings.auto_update_tags || ['stable', 'prod']).join(', ')}" 
-                               placeholder="stable, prod, production">
-                        <small>Only containers with these tags will auto-update</small>
+                        <label for="auto-update-hour">Run at hour (0-23, Composr's local time):</label>
+                        <input type="number" id="auto-update-hour" value="${settings.auto_update_hour ?? 4}" min="0" max="23">
                     </div>
                 </div>
                 
@@ -883,8 +881,7 @@ async function saveContainerUpdateSettings() {
             
             // ADD THESE NEW SETTINGS
             auto_update_enabled: document.getElementById('auto-update-enabled').checked,
-            auto_update_tags: document.getElementById('auto-update-tags').value
-                .split(',').map(p => p.trim()).filter(p => p),
+            auto_update_hour: parseInt(document.getElementById('auto-update-hour').value),
             
             scheduled_repull_enabled: document.getElementById('scheduled-repull-enabled').checked,
             repull_interval_hours: parseInt(document.getElementById('repull-interval-hours').value),

@@ -36,7 +36,6 @@ class ContainerUpdateManager:
             'auto_update_enabled': False,  # Safer default
             'auto_update_schedule': 'manual',  # manual, daily, weekly
             'auto_update_hour': 4,  # local hour (container TZ) for the nightly run
-            'auto_update_tags': ['stable', 'prod'],
             'exclude_patterns': ['dev', 'test'],  # Skip these tags
             'exclude_container_patterns': [],  # Skip containers matching these name patterns
             'include_patterns': ['stable', 'main', 'prod', r'^\d+\.\d+\.\d+$'],  # Add version regex
@@ -103,6 +102,38 @@ class ContainerUpdateManager:
             'last_result': result
         })
 
+    def build_container_info(self, container, host_name: str) -> Dict:
+        """The record update checks work from, for one docker-py container."""
+        labels = container.labels or {}
+
+        # Get image information
+        image_info = self.parse_image_name(container.image.tags[0] if container.image.tags else container.image.id)
+
+        repo_digests = container.image.attrs.get('RepoDigests', [])
+        image_digest = repo_digests[0].split('@')[1] if repo_digests else None
+
+        container_info = {
+            'id': container.short_id,
+            'name': container.name,
+            'host': host_name,
+            'status': container.status,
+            'image_full': container.image.tags[0] if container.image.tags else container.image.id,
+            'image_name': image_info['name'],
+            'image_tag': image_info['tag'],
+            'image_registry': image_info['registry'],
+            'image_namespace': image_info['namespace'],
+            'image_digest': image_digest,
+            'compose_project': labels.get('com.docker.compose.project'),
+            'compose_service': labels.get('com.docker.compose.service'),
+            'compose_file': labels.get('com.docker.compose.project.config_files'),
+            'created': container.attrs.get('Created', ''),
+            'is_compose_managed': bool(labels.get('com.docker.compose.project')),
+            'update_available': False,
+            'latest_version': None,
+            'last_checked': None
+        }
+        return container_info
+
     def get_all_containers_with_images(self, host_manager) -> List[Dict]:
         """Get all containers with their current image information"""
         all_containers = []
@@ -117,36 +148,7 @@ class ContainerUpdateManager:
                         containers = client.containers.list(all=True)
 
                         for container in containers:
-                            labels = container.labels or {}
-
-                            # Get image information
-                            image_info = self.parse_image_name(container.image.tags[0] if container.image.tags else container.image.id)
-
-                            repo_digests = container.image.attrs.get('RepoDigests', [])
-                            image_digest = repo_digests[0].split('@')[1] if repo_digests else None
-
-                            container_info = {
-                                'id': container.short_id,
-                                'name': container.name,
-                                'host': host_name,
-                                'status': container.status,
-                                'image_full': container.image.tags[0] if container.image.tags else container.image.id,
-                                'image_name': image_info['name'],
-                                'image_tag': image_info['tag'],
-                                'image_registry': image_info['registry'],
-                                'image_namespace': image_info['namespace'],
-                                'image_digest': image_digest,
-                                'compose_project': labels.get('com.docker.compose.project'),
-                                'compose_service': labels.get('com.docker.compose.service'),
-                                'compose_file': labels.get('com.docker.compose.project.config_files'),
-                                'created': container.attrs.get('Created', ''),
-                                'is_compose_managed': bool(labels.get('com.docker.compose.project')),
-                                'update_available': False,
-                                'latest_version': None,
-                                'last_checked': None
-                            }
-
-                            all_containers.append(container_info)
+                            all_containers.append(self.build_container_info(container, host_name))
 
                     except Exception as e:
                         logger.error(f"Failed to get containers from host {host_name}: {e}")
@@ -724,7 +726,10 @@ class ContainerUpdateManager:
             # Check if it's a compose-managed container
             labels = container.labels or {}
             if labels.get('com.docker.compose.project'):
-                return self.update_compose_container(container, target_tag, host, host_manager)
+                result = self.update_compose_container(container, target_tag, host, host_manager)
+                if result.get('success'):
+                    self.recheck_container(container.name, host, host_manager)
+                return result
 
             # No compose file to redeploy from. update_standalone_container would
             # remove the container and rebuild it from a partial config (dropping
@@ -1086,71 +1091,6 @@ class ContainerUpdateManager:
                 'error': str(e)
             }
 
-    def is_safe_update(self, current_version: str, new_version: str) -> bool:
-        """Check if update is safe (patch version only)"""
-        try:
-            # Remove 'v' prefix if present
-            current = current_version.lstrip('v')
-            new = new_version.lstrip('v')
-
-            # Parse versions (e.g., "1.2.3" -> [1, 2, 3])
-            current_parts = [int(x) for x in current.split('.')]
-            new_parts = [int(x) for x in new.split('.')]
-
-            # Pad to same length
-            while len(current_parts) < 3:
-                current_parts.append(0)
-            while len(new_parts) < 3:
-                new_parts.append(0)
-
-            # Safe update = same major.minor, higher patch
-            # 1.2.3 → 1.2.4 ✅ Safe
-            # 1.2.3 → 1.3.0 ❌ Not safe (minor change)
-            # 1.2.3 → 2.0.0 ❌ Not safe (major change)
-
-            if current_parts[0] == new_parts[0] and current_parts[1] == new_parts[1]:
-                # Same major.minor, check if patch is higher
-                return new_parts[2] > current_parts[2]
-
-            return False
-
-        except (ValueError, IndexError):
-            # If we can't parse versions, not safe
-            return False
-
-    def should_auto_update(self, container: Dict, update_info: Dict) -> bool:
-        """Check if container should be auto-updated"""
-        try:
-            # Must be enabled
-            if not self.settings.get('auto_update_enabled', False):
-                return False
-
-            # Skip if explicitly excluded
-            image_info = self.parse_image_name(container['image_full'])
-            if self.should_skip_image(image_info, container['name']):
-                return False
-
-            # Only auto-update if it's a safe update
-            if update_info.get('current_tag') and update_info.get('latest_tag'):
-                if not self.is_safe_update(update_info['current_tag'], update_info['latest_tag']):
-                    logger.info(f"Skipping auto-update for {container['name']}: not a safe patch update")
-                    return False
-
-            # Check auto-update patterns
-            auto_tags = self.settings.get('auto_update_tags', ['stable', 'prod'])
-            if auto_tags:
-                current_tag = update_info.get('current_tag', '')
-                tag_matches = any(pattern.lower() in current_tag.lower() for pattern in auto_tags)
-                if not tag_matches:
-                    logger.info(f"Skipping auto-update for {container['name']}: tag doesn't match auto-update patterns")
-                    return False
-
-            return True
-
-        except Exception as e:
-            logger.error(f"Error checking auto-update for {container['name']}: {e}")
-            return False
-
     def should_scheduled_repull(self, container: Dict) -> bool:
         """Check if container should be repulled on schedule"""
         try:
@@ -1181,85 +1121,105 @@ class ContainerUpdateManager:
             logger.error(f"Error checking scheduled repull for {container['name']}: {e}")
             return False
 
-    def perform_auto_updates(self, host_manager) -> Dict:
-        """Perform automatic safe updates and scheduled repulls"""
+    def auto_update_skip_reason(self, container: Dict) -> Optional[str]:
+        """Why the nightly run won't touch a flagged container, or None if it will."""
+        if container.get('status') != 'running':
+            # `up` on a stopped or inactive-profile service would start it
+            return 'not running'
+        if not container.get('is_compose_managed'):
+            return 'not managed by a compose file - update manually'
+        return None
+
+    def refresh_container(self, container_id: str, host: str, host_manager) -> Dict:
+        """Pull the container's current tag again and recreate it from its compose
+        file - the nightly run's update. Same deploy path as a manual update (a
+        failed pull fails without recreating), minus the compose-file rewrite,
+        since the tag doesn't change."""
         try:
-            logger.info("Performing automatic updates and scheduled repulls...")
+            client = host_manager.get_client(host)
+            if not client:
+                return {'success': False, 'error': f'Host {host} not available'}
 
-            # Get all containers
+            container = client.containers.get(container_id)
+            labels = container.labels or {}
+            service = labels.get('com.docker.compose.service')
+            config_file = labels.get('com.docker.compose.project.config_files')
+            if not (labels.get('com.docker.compose.project') and service and config_file):
+                return {'success': False, 'skipped': True,
+                        'error': f'{container.name} is not managed by a compose file - update manually'}
+
+            resolved_config_file = resolve_compose_file_path(config_file, self.compose_dir, self.extra_compose_dirs, logger)
+            if not resolved_config_file:
+                return {'success': False, 'error': f'Compose file not found: {config_file}'}
+
+            return self.deploy_updated_compose(resolved_config_file, service, host, host_manager)
+
+        except Exception as e:
+            logger.error(f"Failed to refresh container {container_id}: {e}")
+            return {'success': False, 'error': str(e)}
+
+    def recheck_container(self, container_id: str, host: str, host_manager):
+        """Re-run the update check for one container and fix its entry in the
+        cache, so a container that was just updated stops showing as outdated
+        until the next full check."""
+        try:
+            client = host_manager.get_client(host)
+            if not client:
+                return
+            container = self.build_container_info(client.containers.get(container_id), host)
+            result = self.check_single_container_update(container)
+
+            cache = self.load_update_cache()
+            containers = cache.setdefault('containers', {})
+            containers[f"{host}:{container['name']}"] = result
+            cache['updates_available'] = sum(1 for c in containers.values() if c.get('update_available'))
+            self.save_update_cache(cache)
+        except Exception as e:
+            logger.error(f"Failed to re-check {container_id} after update: {e}")
+
+    def perform_auto_updates(self, host_manager) -> Dict:
+        """Nightly auto-update: update only the containers a fresh update check
+        flags, one at a time, by pulling their current tag again."""
+        updated, failed, skipped = [], [], []
+        try:
+            logger.info("Performing nightly auto-update of flagged containers...")
+
             containers = self.get_all_containers_with_images(host_manager)
-            if not containers:
-                return {'auto_updates': 0, 'repulls': 0, 'errors': 0}
+            update_results = self.check_for_container_updates(containers) if containers else {'containers': {}}
 
-            # Check for updates first
-            update_results = self.check_for_container_updates(containers)
-
-            auto_updates = 0
-            repulls = 0
-            errors = 0
-
-            # Process each container
             for container in containers:
                 container_key = f"{container['host']}:{container['name']}"
-                update_info = update_results['containers'].get(container_key, {})
+                if not update_results['containers'].get(container_key, {}).get('update_available'):
+                    continue
 
-                try:
-                    # 1. Check for auto-updates (safe version bumps)
-                    if update_info.get('update_available') and self.should_auto_update(container, update_info):
-                        logger.info(f"Auto-updating {container['name']} from {update_info['current_tag']} to {update_info['latest_tag']}")
+                reason = self.auto_update_skip_reason(container)
+                if reason:
+                    skipped.append({'name': container['name'], 'reason': reason})
+                    logger.info(f"Auto-update skipping {container['name']}: {reason}")
+                    continue
 
-                        result = self.update_container(
-                            container_id=container['id'],
-                            host=container['host'],
-                            target_tag=update_info['latest_tag'],
-                            host_manager=host_manager
-                        )
-
-                        if result['success']:
-                            auto_updates += 1
-                            logger.info(f"Successfully auto-updated {container['name']}")
-                        else:
-                            errors += 1
-                            logger.error(f"Auto-update failed for {container['name']}: {result['error']}")
-
-                    # 2. Check for scheduled repulls (same version, fresh image)
-                    elif self.should_scheduled_repull(container):
-                        logger.info(f"Scheduled repull for {container['name']}")
-
-                        result = self.repull_container(
-                            container_id=container['id'],
-                            host=container['host'],
-                            host_manager=host_manager
-                        )
-
-                        if result['success']:
-                            repulls += 1
-                            # Update last repull time
-                            container['last_repull'] = time.time()
-                            logger.info(f"Successfully repulled {container['name']}")
-                        else:
-                            errors += 1
-                            logger.error(f"Scheduled repull failed for {container['name']}: {result['error']}")
-
-                except Exception as e:
-                    errors += 1
-                    logger.error(f"Error processing {container['name']}: {e}")
-
-            result = {
-                'auto_updates': auto_updates,
-                'repulls': repulls,
-                'errors': errors,
-                'timestamp': time.time()
-            }
-
-            if auto_updates > 0 or repulls > 0:
-                logger.info(f"Automatic maintenance completed: {auto_updates} updates, {repulls} repulls, {errors} errors")
-
-            return result
+                logger.info(f"Auto-updating {container['name']} on {container['host']}")
+                result = self.refresh_container(container['id'], container['host'], host_manager)
+                if result.get('success'):
+                    updated.append(container['name'])
+                    self.recheck_container(container['name'], container['host'], host_manager)
+                else:
+                    failed.append({'name': container['name'], 'error': result.get('error', 'unknown error')})
+                    logger.error(f"Auto-update failed for {container['name']}: {result.get('error')}")
 
         except Exception as e:
             logger.error(f"Error in perform_auto_updates: {e}")
-            return {'auto_updates': 0, 'repulls': 0, 'errors': 1}
+            failed.append({'name': '(nightly run)', 'error': str(e)})
+
+        return {
+            'auto_updates': len(updated),
+            'repulls': 0,
+            'errors': len(failed),
+            'updated': updated,
+            'failed': failed,
+            'skipped': skipped,
+            'timestamp': time.time()
+        }
 
     def repull_container(self, container_id: str, host: str, host_manager) -> Dict:
         """Repull same version of container (for latest tags, etc.)"""
