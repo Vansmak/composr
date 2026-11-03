@@ -686,8 +686,18 @@ class ContainerUpdateManager:
             labels = container.labels or {}
             if labels.get('com.docker.compose.project'):
                 return self.update_compose_container(container, target_tag, host, host_manager)
-            else:
-                return self.update_standalone_container(container, target_tag, client)
+
+            # No compose file to redeploy from. update_standalone_container would
+            # remove the container and rebuild it from a partial config (dropping
+            # devices, capabilities, extra networks, GPU access...) with no way
+            # back if the new one fails, so leave it alone and say so.
+            logger.warning(f"Skipping update of {container.name}: not compose-managed")
+            return {
+                'success': False,
+                'skipped': True,
+                'error': f'{container.name} is not managed by a compose file, so Composr '
+                         f'cannot safely recreate it - update this one manually'
+            }
 
         except Exception as e:
             logger.error(f"Failed to update container {container_id}: {e}")
