@@ -4755,6 +4755,7 @@ def start_container_update_checker():
                     try:
                         auto_result = container_update_manager.perform_auto_updates(host_manager)
                         container_update_manager.mark_auto_update_run(auto_result)
+                        container_update_manager.notify_auto_update_result(auto_result)
                         logger.info(f"Nightly auto-update: {auto_result}")
                     except Exception as e:
                         logger.error(f"Nightly auto-update failed: {e}")

@@ -804,6 +804,13 @@ function showContainerUpdateSettings() {
                                placeholder="immich_server, caddy">
                         <small>Exact container names, comma-separated. They still show updates; update them by hand.</small>
                     </div>
+                    
+                    <div style="margin-top: 1rem;">
+                        <label for="notify-webhook-url">Send a summary to this webhook URL (optional):</label>
+                        <input type="text" id="notify-webhook-url" value="${settings.notify_webhook_url || ''}" 
+                               placeholder="http://host:port/api/notify">
+                        <small>Posted after a night that updated or failed something.</small>
+                    </div>
                 </div>
                 
                 <div class="form-group repull-section" style="background: var(--bg-secondary); padding: 1rem; border-radius: 0.25rem; margin: 1.5rem 0;">
@@ -891,6 +898,7 @@ async function saveContainerUpdateSettings() {
             auto_update_hour: parseInt(document.getElementById('auto-update-hour').value),
             auto_update_exclude_containers: document.getElementById('auto-update-exclude').value
                 .split(',').map(p => p.trim()).filter(p => p),
+            notify_webhook_url: document.getElementById('notify-webhook-url').value.trim(),
             
             scheduled_repull_enabled: document.getElementById('scheduled-repull-enabled').checked,
             repull_interval_hours: parseInt(document.getElementById('repull-interval-hours').value),

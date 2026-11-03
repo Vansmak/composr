@@ -40,6 +40,9 @@ class ContainerUpdateManager:
             # Never auto-updated (exact container names) - still checked and shown, and
             # can be updated by hand. Immich ships breaking changes in normal releases.
             'auto_update_exclude_containers': ['immich_server', 'immich_machine_learning'],
+            # Optional: POSTed a JSON summary after a nightly run that updated or failed
+            # something - {"source", "title", "message", "type"}
+            'notify_webhook_url': '',
             'exclude_patterns': ['dev', 'test'],  # Skip these tags
             'exclude_container_patterns': [],  # Skip containers matching these name patterns
             'include_patterns': ['stable', 'main', 'prod', r'^\d+\.\d+\.\d+$'],  # Add version regex
@@ -1185,6 +1188,32 @@ class ContainerUpdateManager:
             self.save_update_cache(cache)
         except Exception as e:
             logger.error(f"Failed to re-check {container_id} after update: {e}")
+
+    def notify_auto_update_result(self, result: Dict):
+        """Send the nightly run's summary to notify_webhook_url, if one is set.
+        Quiet nights (nothing updated or failed) send nothing."""
+        url = (self.settings.get('notify_webhook_url') or '').strip()
+        if not url or not (result.get('updated') or result.get('failed')):
+            return
+
+        lines = []
+        if result.get('updated'):
+            lines.append(f"Updated: {', '.join(result['updated'])}")
+        if result.get('failed'):
+            lines.append("Failed: " + '; '.join(f"{f['name']} ({f['error'][:200]})" for f in result['failed']))
+        if result.get('skipped'):
+            lines.append("Skipped: " + ', '.join(f"{s['name']} ({s['reason']})" for s in result['skipped']))
+
+        try:
+            response = requests.post(url, json={
+                'source': 'Composr',
+                'title': 'Nightly container updates',
+                'message': '\n'.join(lines),
+                'type': 'warning' if result.get('failed') else 'info'
+            }, timeout=15)
+            response.raise_for_status()
+        except requests.RequestException as e:
+            logger.error(f"Failed to send auto-update notification: {e}")
 
     def perform_auto_updates(self, host_manager) -> Dict:
         """Nightly auto-update: update only the containers a fresh update check
