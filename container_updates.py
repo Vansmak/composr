@@ -1276,9 +1276,13 @@ class ContainerUpdateManager:
             if labels.get('com.docker.compose.project'):
                 # Use compose to repull
                 return self.repull_compose_container(container, host, host_manager)
-            else:
-                # Repull standalone container
-                return self.repull_standalone_container(container, current_image, client)
+
+            # Same as updates: no compose file to recreate from, and the standalone
+            # rebuild drops devices, capabilities, networks... - leave it alone.
+            logger.warning(f"Skipping repull of {container.name}: not compose-managed")
+            return {'success': False, 'skipped': True,
+                    'error': f'{container.name} is not managed by a compose file, so Composr '
+                             f'cannot safely recreate it - repull this one manually'}
 
         except Exception as e:
             logger.error(f"Failed to repull container {container_id}: {e}")
@@ -1321,8 +1325,12 @@ class ContainerUpdateManager:
             pull_cmd = ['docker-compose', '-f', compose_filename, 'pull', service]
             pull_result = subprocess.run(pull_cmd, cwd=compose_dir, env=env, capture_output=True, text=True, timeout=300)
 
+            # Same rule as an update: a failed pull fails the repull rather than
+            # recreating on the old image and reporting success.
             if pull_result.returncode != 0:
-                logger.warning(f"Pull warnings for {service}: {pull_result.stderr}")
+                logger.error(f"Pull failed for {service}: {pull_result.stderr}")
+                return {'success': False,
+                        'error': f'Image pull failed for {service} - container left unchanged: {pull_result.stderr.strip()}'}
 
             # Recreate service
             up_cmd = ['docker-compose', '-f', compose_filename, 'up', '-d', '--force-recreate', service]

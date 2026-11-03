@@ -813,28 +813,6 @@ function showContainerUpdateSettings() {
                     </div>
                 </div>
                 
-                <div class="form-group repull-section" style="background: var(--bg-secondary); padding: 1rem; border-radius: 0.25rem; margin: 1.5rem 0;">
-                    <h4 style="margin: 0 0 1rem 0; color: var(--accent-info);">🔄 Scheduled Repulls</h4>
-                    <label class="checkbox-label">
-                        <input type="checkbox" id="scheduled-repull-enabled" ${settings.scheduled_repull_enabled ? 'checked' : ''}>
-                        Automatically repull containers on schedule
-                    </label>
-                    <small style="display: block; margin-top: 0.5rem; color: var(--text-secondary);">
-                        Repulls same version to get latest image (useful for 'latest' tags)
-                    </small>
-                    
-                    <div style="margin-top: 1rem;">
-                        <label for="repull-interval-hours">Repull interval (hours):</label>
-                        <input type="number" id="repull-interval-hours" value="${settings.repull_interval_hours || 24}" min="1" max="168">
-                    </div>
-                    
-                    <div style="margin-top: 1rem;">
-                        <label for="repull-tags">Repull these tags:</label>
-                        <input type="text" id="repull-tags" value="${(settings.repull_tags || ['latest', 'main']).join(', ')}" 
-                               placeholder="latest, main, stable">
-                        <small>Tags that should be repulled regularly</small>
-                    </div>
-                </div>
                 <div class="form-group">
                     <label class="checkbox-label">
                         <input type="checkbox" id="backup-before-update" ${settings.backup_before_update ? 'checked' : ''}>
@@ -900,10 +878,6 @@ async function saveContainerUpdateSettings() {
                 .split(',').map(p => p.trim()).filter(p => p),
             notify_webhook_url: document.getElementById('notify-webhook-url').value.trim(),
             
-            scheduled_repull_enabled: document.getElementById('scheduled-repull-enabled').checked,
-            repull_interval_hours: parseInt(document.getElementById('repull-interval-hours').value),
-            repull_tags: document.getElementById('repull-tags').value
-                .split(',').map(p => p.trim()).filter(p => p),
             
             // Your existing settings
             notify_on_updates: document.getElementById('notify-on-updates').checked,

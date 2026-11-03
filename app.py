@@ -1463,108 +1463,28 @@ def remove_container(id):
 
 @app.route('/api/container/<id>/repull', methods=['POST'])
 def repull_container(id):
+    # Shares the update path's repull: resolves the compose label path, fails
+    # on a failed pull, and refuses non-compose containers. This route used to
+    # check the raw label path, which never exists inside Composr's container,
+    # so every compose container fell through to a Docker API stop/remove/run
+    # that dropped devices, extra networks and the compose labels themselves
+    # (how plex lost /dev/dri on 2026-10-26).
+    host = 'local'
     try:
         data = request.json or {}
         host = data.get('host', 'local')
-        
-        # Get the appropriate client for this host
+
         host_client = host_manager.get_client(host)
         if not host_client:
             return jsonify({'status': 'error', 'message': f'Host {host} not available'})
-        
-        container = host_client.containers.get(id)
-        
-        # Check if this is a Docker Compose container
-        project_labels = {k: v for k, v in container.labels.items() if k.startswith('com.docker.compose')}
-        
-        if 'com.docker.compose.project' in project_labels and 'com.docker.compose.service' in project_labels:
-            project = project_labels['com.docker.compose.project']
-            service = project_labels['com.docker.compose.service']
-            config_file = project_labels.get('com.docker.compose.project.config_files', '')
-            
-            if config_file and os.path.exists(config_file):
-                compose_dir = os.path.dirname(config_file)
-                compose_file = os.path.basename(config_file)
-                
-                # Use docker-compose to pull and recreate this service
-                import subprocess
-                env = os.environ.copy()
-                env["COMPOSE_PROJECT_NAME"] = project
-                
-                # CRITICAL: Set DOCKER_HOST for the subprocess
-                if host != 'local':
-                    host_config = host_manager.get_hosts_status().get(host, {})
-                    docker_url = host_config.get('url', '')
-                    if docker_url:
-                        env['DOCKER_HOST'] = docker_url
-                        logger.info(f"Setting DOCKER_HOST={docker_url} for compose repull on {host}")
-                
-                try:
-                    # Pull the latest image
-                    logger.info(f"Using docker-compose to pull image for {container.name} (service: {service}) on {host}")
-                    pull_result = subprocess.run(
-                        ["docker-compose", "-f", compose_file, "pull", service],
-                        check=True,
-                        cwd=compose_dir,
-                        env=env,
-                        text=True,
-                        capture_output=True
-                    )
-                    logger.info(f"Docker Compose pull completed: {pull_result.stdout}")
-                    
-                    # Down and up this service
-                    logger.info(f"Using docker-compose to recreate {container.name} (service: {service}) on {host}")
-                    up_result = subprocess.run(
-                        ["docker-compose", "-f", compose_file, "up", "-d", "--force-recreate", service],
-                        check=True,
-                        cwd=compose_dir,
-                        env=env,
-                        text=True,
-                        capture_output=True
-                    )
-                    logger.info(f"Docker Compose up completed: {up_result.stdout}")
-                    
-                    return jsonify({
-                        'status': 'success',
-                        'message': f'Container {container.name} repulled and restarted via docker-compose on {host}'
-                    })
-                except subprocess.CalledProcessError as e:
-                    logger.error(f"Docker Compose repull failed: {e.stderr}")
-                    return jsonify({'status': 'error', 'message': f'Failed to repull container: {e.stderr}'})
-        
-        # Fall back to direct Docker API for non-compose containers
-        logger.info(f"Using Docker API to repull container {container.name} on {host}")
-        image_tag = None
-        if container.image.tags:
-            image_tag = container.image.tags[0]
-        else:
-            return jsonify({'status': 'error', 'message': 'Container has no image tag'})
-        
-        try:
-            host_client.images.pull(image_tag)
-        except Exception as e:
-            return jsonify({'status': 'error', 'message': f'Failed to pull image: {str(e)}'})
-        
-        was_running = container.status == 'running'
-        if was_running:
-            container.stop()
-        container.remove()
-        
-        new_container = host_client.containers.run(
-            image=image_tag,
-            name=container.name,
-            detach=True,
-            ports=container.attrs.get('HostConfig', {}).get('PortBindings', {}),
-            volumes=container.attrs.get('HostConfig', {}).get('Binds', []),
-            environment=container.attrs.get('Config', {}).get('Env', []),
-            restart_policy=container.attrs.get('HostConfig', {}).get('RestartPolicy', {}),
-            network_mode=container.attrs.get('HostConfig', {}).get('NetworkMode', 'default')
-        )
-        
-        return jsonify({
-            'status': 'success',
-            'message': f'Container {container.name} repulled and restarted on {host}'
-        })
+        # The recreate gives it a new ID, so re-check it by name afterwards
+        name = host_client.containers.get(id).name
+
+        result = container_update_manager.repull_container(id, host, host_manager)
+        if result.get('success'):
+            container_update_manager.recheck_container(name, host, host_manager)
+            return jsonify({'status': 'success', 'message': result.get('message', 'Container repulled')})
+        return jsonify({'status': 'error', 'message': result.get('error', 'Repull failed')})
     except Exception as e:
         logger.error(f"Failed to repull container {id} on {host}: {e}")
         return jsonify({'status': 'error', 'message': str(e)})
