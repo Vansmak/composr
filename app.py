@@ -4519,7 +4519,7 @@ def get_available_tags(container_id):
                 'message': f'Host {host} not available'
             })
         
-        container = client.containers.get(container_id)
+        container = client.containers.get(container_update_manager.strip_host_prefix(container_id, host))
         current_image = container.image.tags[0] if container.image.tags else container.image.id
         
         # Parse image name

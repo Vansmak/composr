@@ -656,9 +656,20 @@ class ContainerUpdateManager:
 
         return {'containers': {}, 'last_check': 0}
 
+    @staticmethod
+    def strip_host_prefix(container_id: str, host: str) -> str:
+        """Accept the update cache's "host:name" key as well as a plain container
+        name/ID - the cache is keyed that way, and callers have passed the key
+        straight through, which Docker then rejects as "No such container"."""
+        prefix = f"{host}:"
+        if container_id.startswith(prefix):
+            return container_id[len(prefix):]
+        return container_id
+
     def update_container(self, container_id: str, host: str, target_tag: str, host_manager) -> Dict:
         """Update a specific container to a new tag"""
         try:
+            container_id = self.strip_host_prefix(container_id, host)
             logger.info(f"Updating container {container_id} on {host} to {target_tag}")
 
             client = host_manager.get_client(host)

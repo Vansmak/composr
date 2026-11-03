@@ -311,7 +311,7 @@ function showContainerUpdatesModal(updateResults) {
                                     </div>
                                 </div>
                                 <div class="update-item-actions">
-                                    <button class="btn btn-primary btn-sm" onclick="showContainerUpdateModal('${container.key}', '${container.host}', ${JSON.stringify(container).replace(/"/g, '&quot;')})">
+                                    <button class="btn btn-primary btn-sm" onclick="showContainerUpdateModal('${container.name}', '${container.host}', ${JSON.stringify(container).replace(/"/g, '&quot;')})">
                                         Update
                                     </button>
                                 </div>
