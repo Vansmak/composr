@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import stat
 import tempfile
 import datetime
@@ -1387,6 +1388,63 @@ def find_caddy_container(client, logger):
     except Exception as e:
         logger.error(f"Failed to find Caddy container: {e}")
         return None
+
+
+def dir_size_within_limit(path, limit_bytes):
+    """Sum the size of path (file or directory), bailing out as soon as it's clear
+    the limit is exceeded rather than walking a huge tree (e.g. a media library)
+    to completion just to decide not to back it up.
+
+    Returns (within_limit: bool, size_bytes: int). size_bytes is only accurate
+    when within_limit is True - once exceeded, it's just whatever was summed so far.
+    """
+    if os.path.isfile(path):
+        size = os.path.getsize(path)
+        return size <= limit_bytes, size
+
+    total = 0
+    for root, dirs, files in os.walk(path, onerror=lambda e: None):
+        for name in files:
+            try:
+                total += os.path.getsize(os.path.join(root, name))
+            except OSError:
+                continue
+            if total > limit_bytes:
+                return False, total
+    return True, total
+
+
+def backup_bind_mount_data(source, dest_root, limit_bytes):
+    """Copy a bind-mounted host path (file or directory) into dest_root for inclusion
+    in a Composr backup zip, unless it exceeds limit_bytes - a size cap is the only
+    practical way to include real config data (a SQLite DB, some JSON) while excluding
+    a media library or downloads folder that happens to be bind-mounted elsewhere on
+    the same container, without having to hand-maintain a list of "known media paths".
+
+    Returns a dict describing the outcome: {'included': bool, 'size_bytes': int,
+    'reason': str or None}.
+    """
+    if not os.path.exists(source):
+        return {'included': False, 'size_bytes': 0, 'reason': 'source path not found'}
+
+    # Sockets, char/block devices (e.g. /var/run/docker.sock, /dev/dri) aren't data to back up.
+    if not (os.path.isdir(source) or os.path.isfile(source)):
+        return {'included': False, 'size_bytes': 0, 'reason': 'not a regular file or directory'}
+
+    within_limit, size_bytes = dir_size_within_limit(source, limit_bytes)
+    if not within_limit:
+        limit_mb = limit_bytes // (1024 * 1024)
+        return {'included': False, 'size_bytes': size_bytes, 'reason': f'exceeds {limit_mb}MB backup limit'}
+
+    try:
+        if os.path.isdir(source):
+            shutil.copytree(source, dest_root, dirs_exist_ok=True)
+        else:
+            os.makedirs(os.path.dirname(dest_root), exist_ok=True)
+            shutil.copy2(source, dest_root)
+        return {'included': True, 'size_bytes': size_bytes, 'reason': None}
+    except OSError as e:
+        return {'included': False, 'size_bytes': size_bytes, 'reason': f'copy failed: {e}'}
 
 if __name__ == '__main__':
     # Sanity check for is_path_within_allowed_dirs / resolve_compose_file_path

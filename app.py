@@ -26,7 +26,8 @@ from functions import (
     commit_service_move, compute_move_confirm_token, find_container_holding_port,
     diagnose_docker_failure, check_deploy_port_conflicts, compute_desired_active_services,
     change_service_port, get_host_port_map, suggest_free_port, get_host_network_services,
-    get_service_summaries, get_service_fields, set_service_fields
+    get_service_summaries, get_service_fields, set_service_fields,
+    backup_bind_mount_data
 )
 
 
@@ -114,6 +115,11 @@ CONTAINER_METADATA_FILE = os.path.join(METADATA_DIR, 'container_metadata.json')
 CADDY_CONFIG_DIR = os.getenv('CADDY_CONFIG_DIR', '')
 CADDY_CONFIG_FILE = os.getenv('CADDY_CONFIG_FILE', 'Caddyfile')
 
+# Per bind-mount cap for the "include config/volume data" backup option - keeps a
+# small config dir (a SQLite DB, some JSON) in scope while skipping a media library
+# or download folder that happens to be bind-mounted right next to it.
+BACKUP_VOLUME_SIZE_LIMIT_MB = int(os.getenv('BACKUP_VOLUME_SIZE_LIMIT_MB', '500'))
+
 
 
 # Ensure metadata directory exists
@@ -176,6 +182,7 @@ def create_backup():
         data = request.json or {}
         include_env_files = data.get('include_env_files', True)
         include_compose_files = data.get('include_compose_files', True)
+        include_volume_data = data.get('include_volume_data', True)
         backup_name = data.get('backup_name', f"composr-backup-{datetime.now().strftime('%Y%m%d-%H%M%S')}")
         host = data.get('host', 'local')
 
@@ -183,12 +190,14 @@ def create_backup():
         if host_client is None:
             return jsonify({'status': 'error', 'message': f'Host {host} not available'})
 
-        # Compose/env files live on this machine's filesystem only - a remote host's
-        # config_files paths aren't reachable from here, so skip copying them for
-        # anything other than the local host rather than bundling the wrong files.
+        # Compose/env files, and bind-mounted volume data, all live on this machine's
+        # filesystem only - a remote host's paths aren't reachable from here, so skip
+        # copying them for anything other than the local host rather than bundling
+        # whatever happens to exist at that path locally.
         if host != 'local':
             include_env_files = False
             include_compose_files = False
+            include_volume_data = False
 
         logger.info(f"Creating backup: {backup_name} (host={host})")
         
@@ -208,6 +217,8 @@ def create_backup():
             logger.error(f"Failed to list Docker containers: {e}")
             return jsonify({'status': 'error', 'message': f'Failed to list containers: {str(e)}'})
         
+        bind_mounts_to_backup = []  # (container_name, source, destination), filled below
+
         for container in docker_containers:
             try:
                 labels = container.labels or {}
@@ -253,6 +264,8 @@ def create_backup():
                     for mount in mounts:
                         if mount.get('Type') == 'bind':
                             container_info['volumes'].append(f"{mount.get('Source', '')}:{mount.get('Destination', '')}")
+                            if include_volume_data and mount.get('Source') and mount.get('Destination'):
+                                bind_mounts_to_backup.append((container_name, mount['Source'], mount['Destination']))
                         elif mount.get('Type') == 'volume':
                             container_info['volumes'].append(f"{mount.get('Name', '')}:{mount.get('Destination', '')}")
                 except Exception as e:
@@ -290,10 +303,13 @@ def create_backup():
                 'container_count': len(containers),
                 'backup_options': {
                     'include_env_files': include_env_files,
-                    'include_compose_files': include_compose_files
+                    'include_compose_files': include_compose_files,
+                    'include_volume_data': include_volume_data,
+                    'volume_size_limit_mb': BACKUP_VOLUME_SIZE_LIMIT_MB
                 }
             },
-            'containers': containers
+            'containers': containers,
+            'volume_data': []
         }
         
         # 3. Generate unified backup compose file
@@ -320,6 +336,40 @@ def create_backup():
                 with open(backup_compose_path, 'w') as f:
                     f.write("version: '3.8'\nservices: {}\n")
             
+            # 4b. Copy bind-mounted config/volume data, size-capped per mount (see
+            # backup_bind_mount_data) - fills backup_metadata['volume_data'] before
+            # it's written out just below.
+            if include_volume_data and bind_mounts_to_backup:
+                volumes_dir = os.path.join(temp_dir, 'volumes')
+                limit_bytes = BACKUP_VOLUME_SIZE_LIMIT_MB * 1024 * 1024
+                seen_sources = set()
+                for container_name, source, destination in bind_mounts_to_backup:
+                    if source in seen_sources:
+                        continue  # same host path mounted into more than one container (e.g. tautulli reading plex's config)
+                    seen_sources.add(source)
+
+                    archive_subpath = os.path.join(
+                        re.sub(r'[^A-Za-z0-9_.-]', '_', container_name),
+                        destination.strip('/').replace('/', '_') or 'root'
+                    )
+                    dest_root = os.path.join(volumes_dir, archive_subpath)
+
+                    result = backup_bind_mount_data(source, dest_root, limit_bytes)
+                    entry = {
+                        'container': container_name,
+                        'source': source,
+                        'destination': destination,
+                        'archive_path': f'volumes/{archive_subpath}' if result['included'] else None,
+                        'included': result['included'],
+                        'size_bytes': result['size_bytes'],
+                        'reason': result['reason']
+                    }
+                    backup_metadata['volume_data'].append(entry)
+                    if result['included']:
+                        logger.info(f"Backed up volume data for {container_name}: {source} ({result['size_bytes']} bytes)")
+                    else:
+                        logger.info(f"Skipped volume data for {container_name} ({source}): {result['reason']}")
+
             # Save metadata JSON
             metadata_path = os.path.join(temp_dir, 'backup-metadata.json')
             try:
@@ -392,12 +442,22 @@ def create_backup():
                     logger.warning(f"Failed to copy env files: {e}")
             
             # 7. Create simple README
+            volume_entries = backup_metadata.get('volume_data', [])
+            volumes_included = [v for v in volume_entries if v['included']]
+            volumes_skipped = [v for v in volume_entries if not v['included']]
+
+            volume_lines = ''
+            if volumes_included:
+                volume_lines += f"\nVolume Data: {len(volumes_included)} mount(s) included (under {BACKUP_VOLUME_SIZE_LIMIT_MB}MB each)"
+            if volumes_skipped:
+                volume_lines += f"\nVolume Data Skipped: {len(volumes_skipped)} mount(s) - see backup-metadata.json 'volume_data' for reasons (usually over the size limit)"
+
             readme_content = f"""# Composr Backup: {backup_name}
 
 Created: {backup_metadata['backup_info']['created']}
 Containers: {len(containers)}
 Compose Files: {len(compose_files_copied)}
-Env Files: {len(env_files_copied)}
+Env Files: {len(env_files_copied)}{volume_lines}
 
 ## Quick Deploy
 ```bash
@@ -409,6 +469,7 @@ docker-compose -f backup-compose.yml up -d
 - backup-metadata.json - Container metadata
 - original-compose-files/ - Original compose files
 - env-files/ - Environment files
+- volumes/ - Bind-mounted config data (only mounts under the {BACKUP_VOLUME_SIZE_LIMIT_MB}MB size limit; large media/download mounts are intentionally skipped)
 """
             readme_path = os.path.join(temp_dir, 'README.md')
             with open(readme_path, 'w') as f:
@@ -664,7 +725,13 @@ def restore_backup():
         backup_file = request.files['backup_file']
         if backup_file.filename == '':
             return jsonify({'status': 'error', 'message': 'No file selected'})
-        
+
+        # Off by default: this writes bind-mounted config data straight back to the
+        # original host paths recorded in the backup, overwriting whatever's there now.
+        # Compose/env/metadata restore is comparatively low-stakes (it's just files
+        # Composr itself manages); this isn't, so it needs an explicit opt-in per restore.
+        restore_volume_data = request.form.get('restore_volume_data', 'false').lower() == 'true'
+
         # Create temporary directory for extraction
         with tempfile.TemporaryDirectory() as temp_dir:
             # Save uploaded file
@@ -734,7 +801,31 @@ def restore_backup():
             if os.path.exists(backup_compose_src):
                 backup_compose_dst = os.path.join(COMPOSE_DIR, f"backup-{backup_metadata['backup_info']['name']}.yml")
                 shutil.copy2(backup_compose_src, backup_compose_dst)
-            
+
+            # Restore bind-mounted config/volume data, only if explicitly requested -
+            # writes back to the exact host path it was captured from at backup time.
+            volume_data_restored = []
+            volume_data_failed = []
+            if restore_volume_data:
+                for entry in backup_metadata.get('volume_data', []):
+                    if not entry.get('included') or not entry.get('archive_path'):
+                        continue
+                    archive_src = os.path.join(extract_dir, entry['archive_path'])
+                    dest = entry['source']
+                    if not os.path.exists(archive_src):
+                        volume_data_failed.append({'destination': dest, 'reason': 'archived data missing from zip'})
+                        continue
+                    try:
+                        if os.path.isdir(archive_src):
+                            os.makedirs(dest, exist_ok=True)
+                            shutil.copytree(archive_src, dest, dirs_exist_ok=True)
+                        else:
+                            os.makedirs(os.path.dirname(dest), exist_ok=True)
+                            shutil.copy2(archive_src, dest)
+                        volume_data_restored.append(dest)
+                    except OSError as e:
+                        volume_data_failed.append({'destination': dest, 'reason': str(e)})
+
             return jsonify({
                 'status': 'success',
                 'message': f"Backup restored successfully",
@@ -742,7 +833,9 @@ def restore_backup():
                 'restored': {
                     'compose_files': len(compose_files_restored),
                     'env_files': len(env_files_restored),
-                    'container_metadata': len([c for c in backup_metadata['containers'] if c.get('tags') or c.get('custom_url')])
+                    'container_metadata': len([c for c in backup_metadata['containers'] if c.get('tags') or c.get('custom_url')]),
+                    'volume_data': len(volume_data_restored),
+                    'volume_data_failed': volume_data_failed
                 }
             })
     
@@ -765,8 +858,9 @@ def preview_backup():
         containers = host_client.containers.list(all=True)
         container_count = len(containers)
 
-        # Compose/env files are local-filesystem only (see create_backup) - a remote
-        # host backup won't include them, so the preview shouldn't claim it will.
+        # Compose/env files, and bind-mounted volume data, are local-filesystem only
+        # (see create_backup) - a remote host backup won't include them, so the
+        # preview shouldn't claim it will.
         if host == 'local':
             compose_files = get_compose_files_cached(COMPOSE_DIR, tuple(EXTRA_COMPOSE_DIRS))
             compose_count = len(compose_files)
@@ -777,9 +871,19 @@ def preview_backup():
                 if os.path.exists(search_dir):
                     for root, dirs, files in os.walk(search_dir):
                         env_count += files.count('.env')
+
+            # Just a count of candidate bind mounts, not their sizes - actual backup
+            # decides per-mount inclusion against BACKUP_VOLUME_SIZE_LIMIT_MB, which
+            # would be too slow to fully evaluate on every preview load.
+            bind_mount_count = 0
+            for container in containers:
+                for mount in container.attrs.get('Mounts', []):
+                    if mount.get('Type') == 'bind' and mount.get('Source'):
+                        bind_mount_count += 1
         else:
             compose_count = 0
             env_count = 0
+            bind_mount_count = 0
 
         # Get container metadata count
         container_metadata = load_container_metadata(CONTAINER_METADATA_FILE, logger)
@@ -793,7 +897,8 @@ def preview_backup():
                 'compose_files': compose_count,
                 'env_files': env_count,
                 'container_metadata': metadata_count,
-                'estimated_size': 'Small (< 1MB)'  # These are just config files
+                'bind_mounts': bind_mount_count,
+                'volume_size_limit_mb': BACKUP_VOLUME_SIZE_LIMIT_MB
             }
         })
 

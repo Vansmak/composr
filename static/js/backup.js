@@ -40,12 +40,14 @@ function updateBackupRemoteHostNote() {
     const note = document.getElementById('backup-remote-host-note');
     const composeCheckbox = document.getElementById('include-compose-files');
     const envCheckbox = document.getElementById('include-env-files');
+    const volumeCheckbox = document.getElementById('include-volume-data');
     if (!select) return;
 
     const isRemote = select.value !== 'local';
     if (note) note.style.display = isRemote ? 'block' : 'none';
     if (composeCheckbox) composeCheckbox.disabled = isRemote;
     if (envCheckbox) envCheckbox.disabled = isRemote;
+    if (volumeCheckbox) volumeCheckbox.disabled = isRemote;
 }
 
 // Load backup preview when backup tab is opened
@@ -97,7 +99,12 @@ function updateBackupPreview(preview) {
                 <span class="backup-stat-number">${preview.containers}</span>
                 <span class="backup-stat-label">Containers</span>
             </div>
+            <div class="backup-stat">
+                <span class="backup-stat-number">${preview.bind_mounts ?? 0}</span>
+                <span class="backup-stat-label">Bind Mounts</span>
+            </div>
         </div>
+        ${preview.bind_mounts ? `<p class="hint-text">Each mount is included only if it's under ${preview.volume_size_limit_mb}MB - actual count backed up may be lower.</p>` : ''}
     `;
 }
 
@@ -106,7 +113,8 @@ function createBackup() {
     const backupName = document.getElementById('backup-name').value.trim();
     const includeEnvFiles = document.getElementById('include-env-files').checked;
     const includeComposeFiles = document.getElementById('include-compose-files').checked;
-    
+    const includeVolumeData = document.getElementById('include-volume-data')?.checked ?? true;
+
     if (!backupName) {
         showMessage('error', 'Please enter a backup name');
         return;
@@ -124,6 +132,7 @@ function createBackup() {
         backup_name: backupName,
         include_env_files: includeEnvFiles,
         include_compose_files: includeComposeFiles,
+        include_volume_data: includeVolumeData,
         host: host
     };
     
@@ -185,9 +194,12 @@ function restoreBackup() {
         return;
     }
     
+    const restoreVolumeData = document.getElementById('restore-volume-data')?.checked ?? false;
+
     const formData = new FormData();
     formData.append('backup_file', file);
-    
+    formData.append('restore_volume_data', restoreVolumeData ? 'true' : 'false');
+
     setLoading(true, 'Restoring backup... This may take a moment.');
     
     fetch('/api/backup/restore', {
@@ -242,7 +254,11 @@ function showBackupRestoreSuccess(result) {
                     <li><strong>${result.restored.compose_files}</strong> compose files</li>
                     <li><strong>${result.restored.env_files}</strong> environment files</li>
                     <li><strong>${result.restored.container_metadata}</strong> container settings (tags & URLs)</li>
+                    ${result.restored.volume_data !== undefined ? `<li><strong>${result.restored.volume_data}</strong> config/volume mount(s) written back to their host paths</li>` : ''}
                 </ul>
+                ${result.restored.volume_data_failed && result.restored.volume_data_failed.length ? `
+                <p class="hint-text">⚠️ ${result.restored.volume_data_failed.length} volume mount(s) failed to restore: ${result.restored.volume_data_failed.map(f => f.destination).join(', ')}</p>
+                ` : ''}
             </div>
             
             <div class="next-steps">

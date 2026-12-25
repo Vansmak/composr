@@ -771,9 +771,16 @@
                                         <input type="checkbox" id="include-env-files" checked>
                                         Include .env files
                                     </label>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="include-volume-data" checked>
+                                        Include config/volume data
+                                    </label>
                                 </div>
+                                <p class="hint-text">
+                                    Config/volume data backs up bind-mounted directories (a container's <code>/config</code>, its database, etc.) - each mount is only included if it's under the size limit, so large media or download folders bind-mounted alongside a small config dir are skipped automatically.
+                                </p>
                                 <p id="backup-remote-host-note" class="hint-text" style="display: none;">
-                                    Compose and .env files live on this machine only and aren't included when backing up a remote host.
+                                    Compose files, .env files, and volume data all live on this machine only and aren't included when backing up a remote host.
                                 </p>
                             </div>
                             
@@ -798,17 +805,27 @@
                                 </button>
                                 <div id="selected-file-name" class="selected-file" style="display: none;"></div>
                             </div>
-                            
+
+                            <div class="checkbox-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="restore-volume-data">
+                                    Also restore config/volume data
+                                </label>
+                            </div>
+                            <p class="hint-text">
+                                ⚠️ This overwrites whatever's currently at each mount's original host path with what's in the backup. Leave unchecked to only restore compose/.env files and container tags/URLs.
+                            </p>
+
                             <div class="restore-actions">
                                 <button class="btn btn-primary" onclick="restoreBackup()">
                                     🔄 Restore Backup
                                 </button>
                             </div>
                         </div>
-                        
+
                         <div class="restore-info">
-                            <p><strong>Restores:</strong> Compose files, .env files, container tags & URLs</p>
-                            <p><strong>Note:</strong> Volume data not included - backup separately</p>
+                            <p><strong>Always restores:</strong> Compose files, .env files, container tags & URLs</p>
+                            <p><strong>Optional:</strong> Config/volume data, if the backup included it and the checkbox above is checked</p>
                         </div>
                     </div>
                 </div>
