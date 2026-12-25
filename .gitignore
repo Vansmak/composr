@@ -26,6 +26,10 @@ metadata/
 .env
 .env.local
 
+# Password manager exports (plaintext credentials - never belongs in a repo)
+*Pass_export*.csv
+*password*export*.csv
+
 # OS
 .DS_Store
 Thumbs.db
