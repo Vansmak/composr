@@ -1,6 +1,25 @@
 # Changelog
 All notable changes to Composr will be documented in this file.
 
+## [2.2.0] - 2026-12-25
+### Security
+- **Stored XSS leading to container exec (all users should update)**: container logs, inspect output, image labels, compose diffs, exec output and error messages were inserted into the page without HTML escaping. A container that logged attacker-controlled text (for example an HTTP User-Agent) could run script in Composr's origin as soon as Logs or Inspect was opened, and from there call `/api/container/<id>/exec` on any connected host, read `.env` files and edit compose/Caddy files. All UI output is now escaped, including values passed through inline click handlers. Reported privately by Ugur Celik ([@ucsurf](https://github.com/ucsurf)) - thank you.
+- **CSRF protection**: state-changing requests now require a same-origin `X-Composr-Request` header, which Composr's UI adds automatically. Other websites can no longer trigger Composr actions through a logged-in browser. Scripts that POST to Composr's API directly need to send `X-Composr-Request: 1`.
+- **Content-Security-Policy and security headers**: scripts only load from Composr and cdnjs, and the page can only send data back to Composr. Also adds `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy`.
+- **Backup restore path validation**: a crafted backup zip could read or overwrite arbitrary host paths on restore. Volume data now only restores into paths currently bind-mounted into a local container, and the backup name can no longer escape the compose directory.
+- A stored custom launch URL is only opened if it is `http(s)`.
+
+### Added
+- **Config/volume data in backups**: backups include each local bind mount under `BACKUP_VOLUME_SIZE_LIMIT_MB` (default 500MB), so a container's `/config` or database is captured while large media/download mounts are skipped. Restoring it is an explicit opt-in per restore.
+- **Nightly auto-update**: runs once a night at a configurable local hour, updates only flagged containers, never updates Composr itself, supports a never-auto-update list, re-checks afterwards, and can post a run summary to an optional webhook.
+
+### Fixed
+- Repull uses the same safe path as updates: a failed pull fails, and standalone (non-compose) containers are never rebuilt.
+- A compose update now fails when the image pull fails, instead of recreating the container and reporting success.
+- Containers that aren't compose-managed are skipped by updates instead of being rebuilt.
+- Compose label paths resolve against `COMPOSE_DIR` in the update and repull paths.
+- The per-item Update button in the Updates modal sent the cache key instead of the container ID.
+
 ## [2.1.3] - 2026-09-13
 ### Added
 - **GHCR (ghcr.io) update checking**: update checks previously only worked against Docker Hub - any image from ghcr.io (GitHub Container Registry) unconditionally returned `reason: registry_not_supported`, silently reported as "no update available" in the UI even though nothing was actually checked. About a third of a typical self-hosted media/homelab fleet (dispatcharr, immich, netalertx, frigate, wg-easy, recyclarr, seerr, and others) ships from ghcr.io, so this was a large blind spot - a user could see "all containers up to date" while a specific container's own in-app UI separately reported a new release, with no indication Composr had never actually queried that registry. GHCR has no reliable per-tag last-modified timestamp like Docker Hub does, so this compares the remote manifest digest (via GHCR's anonymous token + registry v2 API) against the digest of the image actually running - which works for any tag shape (`latest`, `release`, a version number), not just moving tags.
