@@ -62,6 +62,35 @@ def require_login():
     if not session.get('logged_in'):
         return redirect(url_for('login'))
 
+# CSRF protection. Every state-changing request from Composr's own UI goes through
+# fetch(), which static/js/security.js wraps to add this header. Browsers won't let
+# another site attach a custom header to a cross-origin request without a CORS
+# preflight, and Composr never answers one, so a missing header means the request
+# didn't come from a Composr page. The login form is a plain <form> POST and can't
+# carry the header, so it gets an Origin/Referer check instead.
+CSRF_HEADER = 'X-Composr-Request'
+CSRF_SAFE_METHODS = ('GET', 'HEAD', 'OPTIONS')
+
+def _same_origin_request():
+    from urllib.parse import urlparse
+    source = request.headers.get('Origin') or request.headers.get('Referer')
+    if not source:
+        return True  # very old browsers send neither; the header check still covers the API
+    return urlparse(source).netloc == request.host
+
+@app.before_request
+def csrf_protect():
+    if request.method in CSRF_SAFE_METHODS or request.endpoint == 'static':
+        return
+    if request.endpoint == 'login':
+        if not _same_origin_request():
+            return jsonify({'status': 'error', 'message': 'Cross-site login request rejected'}), 403
+        return
+    if request.headers.get(CSRF_HEADER) != '1' or not _same_origin_request():
+        logger.warning(f"Rejected {request.method} {request.path} without a same-origin {CSRF_HEADER} header "
+                       f"(Origin={request.headers.get('Origin')!r})")
+        return jsonify({'status': 'error', 'message': 'Request rejected: missing CSRF header. Reload the page and try again.'}), 403
+
 # In-memory login throttle, keyed by remote_addr. Note this is only as accurate as
 # request.remote_addr - behind a reverse proxy (e.g. Caddy) that doesn't forward the
 # real client IP, all requests share one bucket, which still stops a single brute-force

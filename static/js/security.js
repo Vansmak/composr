@@ -42,3 +42,28 @@ window.escapeHtml = escapeHtml;
 window.esc = esc;
 window.jsArg = jsArg;
 window.safeHttpUrl = safeHttpUrl;
+
+// CSRF: the server rejects state-changing /api requests that lack this header.
+// A cross-site page can't add a custom header without a CORS preflight, which
+// Composr never approves, so only Composr's own pages can make these calls.
+(function () {
+    const CSRF_HEADER = 'X-Composr-Request';
+    const originalFetch = window.fetch.bind(window);
+
+    window.fetch = function (input, init) {
+        init = init || {};
+        let url;
+        try {
+            url = new URL(typeof input === 'string' ? input : input.url, window.location.href);
+        } catch (e) {
+            return originalFetch(input, init);
+        }
+        if (url.origin !== window.location.origin) {
+            return originalFetch(input, init);
+        }
+
+        const headers = new Headers(init.headers || (typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined));
+        headers.set(CSRF_HEADER, '1');
+        return originalFetch(input, Object.assign({}, init, { headers }));
+    };
+})();
