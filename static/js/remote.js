@@ -233,14 +233,14 @@ function createHostListItem(hostName, hostInfo, currentHost) {
     hostDiv.innerHTML = `
         <div class="host-info">
             <div class="host-header">
-                <strong>${statusIcon} ${hostInfo.name || hostName}</strong>
+                <strong>${esc(statusIcon)} ${esc(hostInfo.name || hostName)}</strong>
                 <span class="deploy-badge">DEPLOY TARGET</span>
             </div>
             <div class="host-details">
-                <span class="host-url">${hostInfo.url}</span>
+                <span class="host-url">${esc(hostInfo.url)}</span>
                 ${hostInfo.connected ? `
                     <span class="host-type">tcp</span>
-                    <span class="last-check">Last check: ${formatLastCheck(hostInfo.last_check)}</span>
+                    <span class="last-check">Last check: ${esc(formatLastCheck(hostInfo.last_check))}</span>
                 ` : isPaused ? `
                     <span class="host-error" style="color: var(--text-secondary);">Not connected (expected)</span>
                 ` : `
@@ -251,16 +251,16 @@ function createHostListItem(hostName, hostInfo, currentHost) {
         <div class="host-actions">
             ${hostInfo.connected ? `
                 <span class="status-text">Available for deployment</span>
-                <button class="btn btn-secondary btn-sm" onclick="testHost('${hostName}', '${hostInfo.url}')">Test</button>
+                <button class="btn btn-secondary btn-sm" onclick="testHost(${jsArg(hostName)}, ${jsArg(hostInfo.url)})">Test</button>
             ` : `
-                <button class="btn btn-secondary btn-sm" onclick="testHost('${hostName}', '${hostInfo.url}')">Reconnect</button>
+                <button class="btn btn-secondary btn-sm" onclick="testHost(${jsArg(hostName)}, ${jsArg(hostInfo.url)})">Reconnect</button>
             `}
             <label style="display:flex; align-items:center; gap:0.35rem; font-size:0.8rem; color: var(--text-secondary); margin: 0 0.5rem;">
-                <input type="checkbox" ${hostInfo.expect_offline ? 'checked' : ''}
-                       onchange="setHostExpectOffline('${hostName}', this.checked)">
+                <input type="checkbox" ${esc(hostInfo.expect_offline ? 'checked' : '')}
+                       onchange="setHostExpectOffline(${jsArg(hostName)}, this.checked)">
                 Intermittent (e.g. not always on)
             </label>
-            <button class="btn btn-error btn-sm" onclick="removeHost('${hostName}')">Remove</button>
+            <button class="btn btn-error btn-sm" onclick="removeHost(${jsArg(hostName)})">Remove</button>
         </div>
     `;
 
@@ -302,27 +302,27 @@ function updateMultiHostStats(hosts, totals) {
     
     container.innerHTML = `
         <div class="multi-host-stat">
-            <span class="stat-value">${totals.connected_hosts || 0}</span>
+            <span class="stat-value">${esc(totals.connected_hosts || 0)}</span>
             <span class="stat-label">Connected Hosts</span>
         </div>
         <div class="multi-host-stat">
-            <span class="stat-value">${totals.total_containers || 0}</span>
+            <span class="stat-value">${esc(totals.total_containers || 0)}</span>
             <span class="stat-label">Total Containers</span>
         </div>
         <div class="multi-host-stat">
-            <span class="stat-value">${totals.total_running || 0}</span>
+            <span class="stat-value">${esc(totals.total_running || 0)}</span>
             <span class="stat-label">Running Containers</span>
         </div>
         <div class="multi-host-stat">
-            <span class="stat-value">${totals.total_cpu_cores || 0}</span>
+            <span class="stat-value">${esc(totals.total_cpu_cores || 0)}</span>
             <span class="stat-label">Total CPU Cores</span>
         </div>
         <div class="multi-host-stat">
-            <span class="stat-value">${totals.total_memory_gb || 0} GB</span>
+            <span class="stat-value">${esc(totals.total_memory_gb || 0)} GB</span>
             <span class="stat-label">Total Memory</span>
         </div>
         <div class="multi-host-stat">
-            <span class="stat-value">${totals.total_images || 0}</span>
+            <span class="stat-value">${esc(totals.total_images || 0)}</span>
             <span class="stat-label">Total Images</span>
         </div>
     `;
@@ -408,7 +408,7 @@ function analyzeVolumes(composeData) {
     
     if (hostPaths.size > 0) {
         volumePathsList.innerHTML = Array.from(hostPaths)
-            .map(path => `<li><code>${path}</code></li>`)
+            .map(path => `<li><code>${esc(path)}</code></li>`)
             .join('');
         volumeWarning.style.display = 'block';
     } else {
@@ -452,7 +452,7 @@ function analyzeNetworks(composeData) {
     
     if (externalNetworks.size > 0) {
         networkList.innerHTML = Array.from(externalNetworks)
-            .map(network => `<li><code>${network}</code></li>`)
+            .map(network => `<li><code>${esc(network)}</code></li>`)
             .join('');
         networkWarning.style.display = 'block';
     } else {
@@ -475,11 +475,11 @@ function showDeploymentLog(action, host, output) {
     modal.className = 'logs-modal deployment-log-modal';
     modal.innerHTML = `
         <div class="modal-header">
-            <h3>Deployment Log: ${action.toUpperCase()} on ${host}</h3>
+            <h3>Deployment Log: ${esc(action.toUpperCase())} on ${esc(host)}</h3>
             <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
         </div>
         <div class="deployment-log-content">
-            <pre><code>${output}</code></pre>
+            <pre><code>${esc(output)}</code></pre>
         </div>
     `;
     document.body.appendChild(modal);
@@ -540,23 +540,23 @@ function showComposePreview() {
         modal.className = 'logs-modal';
         modal.innerHTML = `
             <div class="modal-header">
-                <h3>Compose File Preview: ${currentComposeFile}</h3>
+                <h3>Compose File Preview: ${esc(currentComposeFile)}</h3>
                 <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
             </div>
             <div class="modal-content" style="padding: 1rem;">
                 <div class="compose-summary">
                     <h4>Summary</h4>
                     <div class="summary-stats">
-                        <span class="stat-badge">📦 ${serviceCount} Services</span>
-                        <span class="stat-badge">🌐 ${networkCount} Networks</span>
-                        <span class="stat-badge">💾 ${volumeCount} Volumes</span>
+                        <span class="stat-badge">📦 ${esc(serviceCount)} Services</span>
+                        <span class="stat-badge">🌐 ${esc(networkCount)} Networks</span>
+                        <span class="stat-badge">💾 ${esc(volumeCount)} Volumes</span>
                     </div>
                     
                     ${serviceCount > 0 ? `
                         <h5>Services:</h5>
                         <ul>
                             ${Object.entries(parsed.services).map(([name, service]) => 
-                                `<li><strong>${name}</strong> - ${service.image || 'No image specified'}</li>`
+                                `<li><strong>${esc(name)}</strong> - ${esc(service.image || 'No image specified')}</li>`
                             ).join('')}
                         </ul>
                     ` : ''}

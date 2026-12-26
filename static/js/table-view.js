@@ -190,14 +190,14 @@ function renderContainersByStackAsTable(containers) {
         headerRow.innerHTML = `
             <td colspan="8">
                 <div class="stack-header-content">
-                    <h3 class="stack-header-title" onclick="showStackDetailsModal('${stackName}', '${composeFile || ''}')">${stackName}</h3>
+                    <h3 class="stack-header-title" onclick="showStackDetailsModal(${jsArg(stackName)}, ${jsArg(composeFile || '')})">${esc(stackName)}</h3>
                     <div class="stack-header-actions">
                         <div class="stack-stats">
-                            <span title="Container count">${stats.running}/${stats.total} running</span>
-                            <span title="Total CPU usage">CPU: ${stats.cpu}%</span>
-                            <span title="Total memory usage">Mem: ${stats.memory} MB</span>
+                            <span title="Container count">${esc(stats.running)}/${esc(stats.total)} running</span>
+                            <span title="Total CPU usage">CPU: ${esc(stats.cpu)}%</span>
+                            <span title="Total memory usage">Mem: ${esc(stats.memory)} MB</span>
                         </div>
-                        <button class="btn btn-secondary btn-sm stack-header-icon-btn" onclick="showStackDetailsModal('${stackName}', '${composeFile || ''}')">
+                        <button class="btn btn-secondary btn-sm stack-header-icon-btn" onclick="showStackDetailsModal(${jsArg(stackName)}, ${jsArg(composeFile || '')})">
                             🐳
                         </button>
                     </div>
@@ -245,14 +245,14 @@ function renderContainersByHostAsTable(containers) {
         headerRow.innerHTML = `
             <td colspan="8">
                 <div class="stack-header-content">
-                    <h3 class="stack-header-title">🖥️ ${hostDisplay}</h3>
+                    <h3 class="stack-header-title">🖥️ ${esc(hostDisplay)}</h3>
                     <div class="stack-header-actions">
                         <div class="stack-stats">
-                            <span title="Container count">${stats.running}/${stats.total} running</span>
-                            <span title="Total CPU usage">CPU: ${stats.cpu}%</span>
-                            <span title="Total memory usage">Mem: ${stats.memory} MB</span>
+                            <span title="Container count">${esc(stats.running)}/${esc(stats.total)} running</span>
+                            <span title="Total CPU usage">CPU: ${esc(stats.cpu)}%</span>
+                            <span title="Total memory usage">Mem: ${esc(stats.memory)} MB</span>
                         </div>
-                        <button class="btn btn-secondary btn-sm stack-header-icon-btn" onclick="showHostDetailsModal('${host}')">
+                        <button class="btn btn-secondary btn-sm stack-header-icon-btn" onclick="showHostDetailsModal(${jsArg(host)})">
                             📊
                         </button>
                     </div>
@@ -302,27 +302,27 @@ function renderSingleContainerAsTableRow(container, tableBody) {
 
     row.innerHTML = `
         <td>
-            <input type="checkbox" class="batch-checkbox" value="${container.id}" data-host="${containerHost}" style="display: ${isBatchMode ? 'inline-block' : 'none'};">
+            <input type="checkbox" class="batch-checkbox" value="${esc(container.id)}" data-host="${esc(containerHost)}" style="display: ${esc(isBatchMode ? 'inline-block' : 'none')};">
         </td>
         <td>
-            <span class="container-name" onclick="openCustomContainerURL('${container.id}', '${containerHost}')" title="${container.name}">${container.name}</span>
+            <span class="container-name" onclick="openCustomContainerURL(${jsArg(container.id)}, ${jsArg(containerHost)})" title="${esc(container.name)}">${esc(container.name)}</span>
         </td>
-        <td>${window.extractStackName(container)}</td>
+        <td>${esc(window.extractStackName(container))}</td>
         <td>
-            <span class="health-${health.level}" title="${health.tooltip}">${container.status}</span>
+            <span class="health-${esc(health.level)}" title="${esc(health.tooltip)}">${esc(container.status)}</span>
             
         </td>
         <td>
-            <span class="uptime-badge">${uptimeDisplay}</span>
+            <span class="uptime-badge">${esc(uptimeDisplay)}</span>
         </td>
         <td class="ports-cell" title="Port mappings">${portsHtml}</td>
-        <td><span class="host-badge-small">${hostDisplay}</span></td>
+        <td><span class="host-badge-small">${esc(hostDisplay)}</span></td>
         <td>
             <div class="table-actions">
-                <button class="btn btn-success btn-sm" onclick="containerAction('${container.id}', 'start', '${containerHost}')" ${container.status === 'running' ? 'disabled' : ''}>Start</button>
-                <button class="btn btn-error btn-sm" onclick="containerAction('${container.id}', 'stop', '${containerHost}')" ${container.status !== 'running' ? 'disabled' : ''}>Stop</button>
-                <button class="btn btn-primary btn-sm" onclick="containerAction('${container.id}', 'restart', '${containerHost}')" ${container.status !== 'running' ? 'disabled' : ''}>Restart</button>
-                <button class="btn btn-primary btn-sm" onclick="showContainerPopup('${container.id}', '${container.name}', '${containerHost}')">More</button>
+                <button class="btn btn-success btn-sm" onclick="containerAction(${jsArg(container.id)}, 'start', ${jsArg(containerHost)})" ${esc(container.status === 'running' ? 'disabled' : '')}>Start</button>
+                <button class="btn btn-error btn-sm" onclick="containerAction(${jsArg(container.id)}, 'stop', ${jsArg(containerHost)})" ${esc(container.status !== 'running' ? 'disabled' : '')}>Stop</button>
+                <button class="btn btn-primary btn-sm" onclick="containerAction(${jsArg(container.id)}, 'restart', ${jsArg(containerHost)})" ${esc(container.status !== 'running' ? 'disabled' : '')}>Restart</button>
+                <button class="btn btn-primary btn-sm" onclick="showContainerPopup(${jsArg(container.id)}, ${jsArg(container.name)}, ${jsArg(containerHost)})">More</button>
             </div>
         </td>
     `;
@@ -354,7 +354,7 @@ function renderContainersByTagAsTable(containers) {
         headerRow.className = 'stack-header-row';
         headerRow.innerHTML = `
             <td colspan="8">
-                <h3 class="stack-header-title">${tag}</h3>
+                <h3 class="stack-header-title">${esc(tag)}</h3>
             </td>
         `;
         tableBody.appendChild(headerRow);
@@ -594,14 +594,14 @@ function renderImageTableRow(image, tableBody) {
     const hostDisplay = image.host_display || image.host || 'local';
     
     row.innerHTML = `
-        <td>${image.name}</td>
-        <td>${image.tags.join(', ')}</td>
-        <td>${image.size} MB</td>
-        <td>${image.created}</td>
-        <td>${isUsed ? image.used_by.join(', ') : 'None'}</td>
-        <td><span class="host-badge-small">${hostDisplay}</span></td>
+        <td>${esc(image.name)}</td>
+        <td>${esc(image.tags.join(', '))}</td>
+        <td>${esc(image.size)} MB</td>
+        <td>${esc(image.created)}</td>
+        <td>${esc(isUsed ? image.used_by.join(', ') : 'None')}</td>
+        <td><span class="host-badge-small">${esc(hostDisplay)}</span></td>
         <td>
-            <button onclick="removeImage('${image.id}', '${image.host}')" class="btn btn-error" ${isUsed ? 'disabled' : ''}>Remove</button>
+            <button onclick="removeImage(${jsArg(image.id)}, ${jsArg(image.host)})" class="btn btn-error" ${esc(isUsed ? 'disabled' : '')}>Remove</button>
         </td>
     `;
     tableBody.appendChild(row);

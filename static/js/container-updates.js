@@ -48,20 +48,20 @@ function updateContainerUpdateStatusDisplay() {
         statusHtml = `
             <div class="update-status-item">
                 <span class="status-icon">🔄</span>
-                <span class="status-text">${updatesAvailable} updates available (${totalChecked} containers checked)</span>
+                <span class="status-text">${esc(updatesAvailable)} updates available (${esc(totalChecked)} containers checked)</span>
             </div>
             <div class="update-status-detail">
-                <small>Last check: ${lastCheck}</small>
+                <small>Last check: ${esc(lastCheck)}</small>
             </div>
         `;
     } else if (totalChecked > 0) {
         statusHtml = `
             <div class="update-status-item">
                 <span class="status-icon">✅</span>
-                <span class="status-text">All ${totalChecked} containers up to date</span>
+                <span class="status-text">All ${esc(totalChecked)} containers up to date</span>
             </div>
             <div class="update-status-detail">
-                <small>Last check: ${lastCheck}</small>
+                <small>Last check: ${esc(lastCheck)}</small>
             </div>
         `;
     } else {
@@ -71,7 +71,7 @@ function updateContainerUpdateStatusDisplay() {
                 <span class="status-text">No containers checked yet</span>
             </div>
             <div class="update-status-detail">
-                <small>Auto-check: ${settings?.auto_check_enabled ? 'Enabled' : 'Disabled'}</small>
+                <small>Auto-check: ${esc(settings?.auto_check_enabled ? 'Enabled' : 'Disabled')}</small>
             </div>
         `;
     }
@@ -217,7 +217,7 @@ function updateContainerUpdateBadges() {
         updateBadge.className = 'container-update-badge';
         updateBadge.innerHTML = `
             <span class="update-badge-icon">📦</span>
-            <span class="update-badge-text">${updatesAvailable} Updates</span>
+            <span class="update-badge-text">${esc(updatesAvailable)} Updates</span>
         `;
         updateBadge.onclick = () => showContainerUpdatesModal(containerUpdateStatus.cache);
         updateBadge.title = `${updatesAvailable} container updates available`;
@@ -267,15 +267,15 @@ function showContainerUpdatesModal(updateResults) {
             <div class="update-summary">
                 <div class="summary-stats">
                     <div class="stat-item">
-                        <span class="stat-value">${totalChecked}</span>
+                        <span class="stat-value">${esc(totalChecked)}</span>
                         <span class="stat-label">Containers Checked</span>
                     </div>
                     <div class="stat-item">
-                        <span class="stat-value">${updatesAvailable}</span>
+                        <span class="stat-value">${esc(updatesAvailable)}</span>
                         <span class="stat-label">Updates Available</span>
                     </div>
                     <div class="stat-item">
-                        <span class="stat-value">${checkErrors.length}</span>
+                        <span class="stat-value">${esc(checkErrors.length)}</span>
                         <span class="stat-label">Check Errors</span>
                     </div>
                 </div>
@@ -288,7 +288,7 @@ function showContainerUpdatesModal(updateResults) {
                         ⚙️ Settings
                     </button>
                     ${updatesAvailable > 0 ? `
-                        <button class="btn btn-success" onclick="showBatchUpdateModal(${JSON.stringify(availableUpdates).replace(/"/g, '&quot;')})">
+                        <button class="btn btn-success" onclick="showBatchUpdateModal(${esc(JSON.stringify(availableUpdates))})">
                             📦 Update All
                         </button>
                     ` : ''}
@@ -297,21 +297,21 @@ function showContainerUpdatesModal(updateResults) {
             
             ${availableUpdates.length > 0 ? `
                 <div class="updates-section">
-                    <h4>🔄 Updates Available (${availableUpdates.length})</h4>
+                    <h4>🔄 Updates Available (${esc(availableUpdates.length)})</h4>
                     <div class="updates-list">
                         ${availableUpdates.map(container => `
                             <div class="update-item">
                                 <div class="update-item-info">
-                                    <strong>${container.name}</strong>
-                                    <span class="host-badge-small">${container.host}</span>
+                                    <strong>${esc(container.name)}</strong>
+                                    <span class="host-badge-small">${esc(container.host)}</span>
                                     <div class="version-info">
-                                        <span class="current-version">${container.current_tag}</span>
+                                        <span class="current-version">${esc(container.current_tag)}</span>
                                         <span class="version-arrow">→</span>
-                                        <span class="new-version">${container.latest_tag || 'newer'}</span>
+                                        <span class="new-version">${esc(container.latest_tag || 'newer')}</span>
                                     </div>
                                 </div>
                                 <div class="update-item-actions">
-                                    <button class="btn btn-primary btn-sm" onclick="showContainerUpdateModal('${container.name}', '${container.host}', ${JSON.stringify(container).replace(/"/g, '&quot;')})">
+                                    <button class="btn btn-primary btn-sm" onclick="showContainerUpdateModal(${jsArg(container.name)}, ${jsArg(container.host)}, ${esc(JSON.stringify(container))})">
                                         Update
                                     </button>
                                 </div>
@@ -323,32 +323,32 @@ function showContainerUpdatesModal(updateResults) {
             
             ${upToDate.length > 0 ? `
                 <div class="updates-section">
-                    <h4>✅ Up to Date (${upToDate.length})</h4>
+                    <h4>✅ Up to Date (${esc(upToDate.length)})</h4>
                     <div class="up-to-date-list">
                         ${upToDate.slice(0, 10).map(container => `
                             <div class="update-item up-to-date">
                                 <div class="update-item-info">
-                                    <strong>${container.name}</strong>
-                                    <span class="host-badge-small">${container.host}</span>
-                                    <span class="current-version">${container.current_tag}</span>
+                                    <strong>${esc(container.name)}</strong>
+                                    <span class="host-badge-small">${esc(container.host)}</span>
+                                    <span class="current-version">${esc(container.current_tag)}</span>
                                 </div>
                             </div>
                         `).join('')}
-                        ${upToDate.length > 10 ? `<div class="more-items">... and ${upToDate.length - 10} more</div>` : ''}
+                        ${upToDate.length > 10 ? `<div class="more-items">... and ${esc(upToDate.length - 10)} more</div>` : ''}
                     </div>
                 </div>
             ` : ''}
             
             ${checkErrors.length > 0 ? `
                 <div class="updates-section">
-                    <h4>❌ Check Errors (${checkErrors.length})</h4>
+                    <h4>❌ Check Errors (${esc(checkErrors.length)})</h4>
                     <div class="errors-list">
                         ${checkErrors.map(container => `
                             <div class="update-item error">
                                 <div class="update-item-info">
-                                    <strong>${container.name}</strong>
-                                    <span class="host-badge-small">${container.host}</span>
-                                    <div class="error-message">${container.error}</div>
+                                    <strong>${esc(container.name)}</strong>
+                                    <span class="host-badge-small">${esc(container.host)}</span>
+                                    <div class="error-message">${esc(container.error)}</div>
                                 </div>
                             </div>
                         `).join('')}
@@ -373,18 +373,18 @@ function showContainerUpdateModal(containerId, host, updateInfo) {
         </div>
         <div class="modal-content">
             <div class="container-update-info">
-                <h4>${updateInfo.name || containerId}</h4>
-                <span class="host-badge">${host}</span>
+                <h4>${esc(updateInfo.name || containerId)}</h4>
+                <span class="host-badge">${esc(host)}</span>
                 
                 <div class="version-update-info">
                     <div class="current-version-info">
-                        <strong>Current:</strong> ${updateInfo.current_tag}
+                        <strong>Current:</strong> ${esc(updateInfo.current_tag)}
                     </div>
                     <div class="version-arrow">→</div>
                     <div class="new-version-info">
                         <strong>Available:</strong> 
                         <select id="target-version-select">
-                            ${updateInfo.latest_tag ? `<option value="${updateInfo.latest_tag}" selected>${updateInfo.latest_tag} (recommended)</option>` : ''}
+                            ${updateInfo.latest_tag ? `<option value="${esc(updateInfo.latest_tag)}" selected>${esc(updateInfo.latest_tag)} (recommended)</option>` : ''}
                             <option value="latest">latest</option>
                         </select>
                     </div>
@@ -398,8 +398,8 @@ function showContainerUpdateModal(containerId, host, updateInfo) {
                 </div>
                 
                 <div class="update-info">
-                    ${updateInfo.check_method ? `<p><strong>Detection method:</strong> ${updateInfo.check_method}</p>` : ''}
-                    ${updateInfo.remote_updated ? `<p><strong>Remote updated:</strong> ${new Date(updateInfo.remote_updated).toLocaleString()}</p>` : ''}
+                    ${updateInfo.check_method ? `<p><strong>Detection method:</strong> ${esc(updateInfo.check_method)}</p>` : ''}
+                    ${updateInfo.remote_updated ? `<p><strong>Remote updated:</strong> ${esc(new Date(updateInfo.remote_updated).toLocaleString())}</p>` : ''}
                 </div>
                 
                 <div class="update-warning">
@@ -412,10 +412,10 @@ function showContainerUpdateModal(containerId, host, updateInfo) {
                 <button class="btn btn-secondary" onclick="this.closest('.logs-modal').remove()">
                     Cancel
                 </button>
-                <button class="btn btn-primary" onclick="loadAvailableVersions('${containerId}', '${host}')">
+                <button class="btn btn-primary" onclick="loadAvailableVersions(${jsArg(containerId)}, ${jsArg(host)})">
                     🔍 Load All Versions
                 </button>
-                <button class="btn btn-success" onclick="updateSingleContainer('${containerId}', '${host}')">
+                <button class="btn btn-success" onclick="updateSingleContainer(${jsArg(containerId)}, ${jsArg(host)})">
                     🚀 Update Now
                 </button>
             </div>
@@ -551,22 +551,22 @@ function showBatchUpdateModal(availableUpdates) {
         </div>
         <div class="modal-content">
             <div class="batch-update-info">
-                <p>Update ${availableUpdates.length} containers to their latest versions:</p>
+                <p>Update ${esc(availableUpdates.length)} containers to their latest versions:</p>
                 
                 <div class="batch-update-list">
                     ${availableUpdates.map((container, index) => `
                         <div class="batch-update-item">
                             <label class="checkbox-label">
                                 <input type="checkbox" class="batch-update-checkbox" 
-                                       data-container="${container.key}" 
-                                       data-host="${container.host}"
-                                       data-target="${container.latest_tag || 'latest'}" 
+                                       data-container="${esc(container.key)}" 
+                                       data-host="${esc(container.host)}"
+                                       data-target="${esc(container.latest_tag || 'latest')}" 
                                        checked>
                                 <div class="batch-item-info">
-                                    <strong>${container.name}</strong>
-                                    <span class="host-badge-small">${container.host}</span>
+                                    <strong>${esc(container.name)}</strong>
+                                    <span class="host-badge-small">${esc(container.host)}</span>
                                     <div class="version-change">
-                                        ${container.current_tag} → ${container.latest_tag || 'latest'}
+                                        ${esc(container.current_tag)} → ${esc(container.latest_tag || 'latest')}
                                     </div>
                                 </div>
                             </label>
@@ -699,11 +699,11 @@ function showBatchUpdateResults(results) {
             <div class="results-summary">
                 <div class="summary-stats">
                     <div class="stat-item success">
-                        <span class="stat-value">${results.successful}</span>
+                        <span class="stat-value">${esc(results.successful)}</span>
                         <span class="stat-label">Successful</span>
                     </div>
                     <div class="stat-item error">
-                        <span class="stat-value">${results.failed}</span>
+                        <span class="stat-value">${esc(results.failed)}</span>
                         <span class="stat-label">Failed</span>
                     </div>
                 </div>
@@ -715,9 +715,9 @@ function showBatchUpdateResults(results) {
                     <div class="results-list">
                         ${successful.map(result => `
                             <div class="result-item success">
-                                <strong>${result.container_id}</strong>
-                                <span class="host-badge-small">${result.host}</span>
-                                <div class="result-message">${result.message}</div>
+                                <strong>${esc(result.container_id)}</strong>
+                                <span class="host-badge-small">${esc(result.host)}</span>
+                                <div class="result-message">${esc(result.message)}</div>
                             </div>
                         `).join('')}
                     </div>
@@ -730,9 +730,9 @@ function showBatchUpdateResults(results) {
                     <div class="results-list">
                         ${failed.map(result => `
                             <div class="result-item error">
-                                <strong>${result.container_id}</strong>
-                                <span class="host-badge-small">${result.host}</span>
-                                <div class="result-message error">${result.error || result.message}</div>
+                                <strong>${esc(result.container_id)}</strong>
+                                <span class="host-badge-small">${esc(result.host)}</span>
+                                <div class="result-message error">${esc(result.error || result.message)}</div>
                             </div>
                         `).join('')}
                     </div>
@@ -765,19 +765,19 @@ function showContainerUpdateSettings() {
             <div class="settings-form">
                 <div class="form-group">
                     <label class="checkbox-label">
-                        <input type="checkbox" id="auto-check-enabled" ${settings.auto_check_enabled ? 'checked' : ''}>
+                        <input type="checkbox" id="auto-check-enabled" ${esc(settings.auto_check_enabled ? 'checked' : '')}>
                         Automatically check for container updates
                     </label>
                 </div>
                 
                 <div class="form-group">
                     <label for="check-interval-hours">Check interval (hours):</label>
-                    <input type="number" id="check-interval-hours" value="${settings.check_interval_hours || 6}" min="1" max="168">
+                    <input type="number" id="check-interval-hours" value="${esc(settings.check_interval_hours || 6)}" min="1" max="168">
                 </div>
                 
                 <div class="form-group">
                     <label class="checkbox-label">
-                        <input type="checkbox" id="notify-on-updates" ${settings.notify_on_updates ? 'checked' : ''}>
+                        <input type="checkbox" id="notify-on-updates" ${esc(settings.notify_on_updates ? 'checked' : '')}>
                         Show notifications when updates are found
                     </label>
                 </div>
@@ -786,7 +786,7 @@ function showContainerUpdateSettings() {
                 <div class="form-group auto-update-section" style="background: var(--bg-secondary); padding: 1rem; border-radius: 0.25rem; margin: 1.5rem 0;">
                     <h4 style="margin: 0 0 1rem 0; color: var(--accent-success);">🌙 Nightly Auto-Update</h4>
                     <label class="checkbox-label">
-                        <input type="checkbox" id="auto-update-enabled" ${settings.auto_update_enabled ? 'checked' : ''}>
+                        <input type="checkbox" id="auto-update-enabled" ${esc(settings.auto_update_enabled ? 'checked' : '')}>
                         Automatically update containers that have an update available, once a night
                     </label>
                     <small style="display: block; margin-top: 0.5rem; color: var(--text-secondary);">
@@ -795,19 +795,19 @@ function showContainerUpdateSettings() {
                     
                     <div style="margin-top: 1rem;">
                         <label for="auto-update-hour">Run at hour (0-23, Composr's local time):</label>
-                        <input type="number" id="auto-update-hour" value="${settings.auto_update_hour ?? 4}" min="0" max="23">
+                        <input type="number" id="auto-update-hour" value="${esc(settings.auto_update_hour ?? 4)}" min="0" max="23">
                     </div>
                     
                     <div style="margin-top: 1rem;">
                         <label for="auto-update-exclude">Never auto-update these containers:</label>
-                        <input type="text" id="auto-update-exclude" value="${(settings.auto_update_exclude_containers || []).join(', ')}" 
+                        <input type="text" id="auto-update-exclude" value="${esc((settings.auto_update_exclude_containers || []).join(', '))}" 
                                placeholder="immich_server, caddy">
                         <small>Exact container names, comma-separated. They still show updates; update them by hand.</small>
                     </div>
                     
                     <div style="margin-top: 1rem;">
                         <label for="notify-webhook-url">Send a summary to this webhook URL (optional):</label>
-                        <input type="text" id="notify-webhook-url" value="${settings.notify_webhook_url || ''}" 
+                        <input type="text" id="notify-webhook-url" value="${esc(settings.notify_webhook_url || '')}" 
                                placeholder="http://host:port/api/notify">
                         <small>Posted after a night that updated or failed something.</small>
                     </div>
@@ -815,26 +815,26 @@ function showContainerUpdateSettings() {
                 
                 <div class="form-group">
                     <label class="checkbox-label">
-                        <input type="checkbox" id="backup-before-update" ${settings.backup_before_update ? 'checked' : ''}>
+                        <input type="checkbox" id="backup-before-update" ${esc(settings.backup_before_update ? 'checked' : '')}>
                         Create backups before updating by default
                     </label>
                 </div>
                 
                 <div class="form-group">
                     <label for="max-concurrent-updates">Max concurrent updates:</label>
-                    <input type="number" id="max-concurrent-updates" value="${settings.max_concurrent_updates || 3}" min="1" max="10">
+                    <input type="number" id="max-concurrent-updates" value="${esc(settings.max_concurrent_updates || 3)}" min="1" max="10">
                 </div>
                 
                 <div class="form-group">
                     <label for="exclude-patterns">Exclude tag patterns (comma separated):</label>
-                    <input type="text" id="exclude-patterns" value="${(settings.exclude_patterns || []).join(', ')}" 
+                    <input type="text" id="exclude-patterns" value="${esc((settings.exclude_patterns || []).join(', '))}" 
                            placeholder="latest, dev, test">
                     <small>Containers with these tags will be skipped</small>
                 </div>
                 
                 <div class="form-group">
                     <label for="include-patterns">Include tag patterns (comma separated):</label>
-                    <input type="text" id="include-patterns" value="${(settings.include_patterns || []).join(', ')}" 
+                    <input type="text" id="include-patterns" value="${esc((settings.include_patterns || []).join(', '))}" 
                            placeholder="stable, main, prod">
                     <small>If specified, only containers with these tags will be checked</small>
                 </div>

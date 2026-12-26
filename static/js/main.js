@@ -473,7 +473,7 @@ function setLoading(isLoading, message = 'Loading...') {
         spinner = document.createElement('div');
         spinner.id = 'loading-spinner';
         spinner.className = 'loading-spinner';
-        spinner.innerHTML = message;
+        spinner.textContent = message;
         document.querySelector('.container').appendChild(spinner);
     } else if (spinner && !isLoading) {
         spinner.remove();
@@ -819,17 +819,17 @@ function renderGhostServiceCard(ghost, parentElement) {
 
     card.innerHTML = `
         <div class="container-header">
-            <span class="container-name" title="${ghost.service} (not deployed)">${ghost.service}</span>
+            <span class="container-name" title="${esc(ghost.service)} (not deployed)">${esc(ghost.service)}</span>
         </div>
         <div class="container-meta">
             <div class="container-status-group">
-                <span class="host-badge-small">${ghost.host}</span>
-                <span class="status-stopped" title="Profile '${ghost.profile}' is not selected for this deploy">profile: ${ghost.profile} (off)</span>
+                <span class="host-badge-small">${esc(ghost.host)}</span>
+                <span class="status-stopped" title="Profile '${esc(ghost.profile)}' is not selected for this deploy">profile: ${esc(ghost.profile)} (off)</span>
             </div>
         </div>
         <div class="container-ports">Not deployed</div>
         <div class="actions">
-            <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="showStackDetailsModal('${ghost.stackName}', '${ghost.composeFile}', '${ghost.host}')">
+            <button class="btn btn-secondary btn-sm" style="width:100%;" onclick="showStackDetailsModal(${jsArg(ghost.stackName)}, ${jsArg(ghost.composeFile)}, ${jsArg(ghost.host)})">
                 Open Stack to Enable
             </button>
         </div>
@@ -847,14 +847,14 @@ function renderGhostServiceRow(ghost, tableBody) {
 
     row.innerHTML = `
         <td></td>
-        <td><span class="container-name" title="${ghost.service} (not deployed)">${ghost.service}</span></td>
-        <td>${ghost.stackName}</td>
-        <td><span class="status-stopped" title="Profile '${ghost.profile}' is not selected for this deploy">profile: ${ghost.profile} (off)</span></td>
+        <td><span class="container-name" title="${esc(ghost.service)} (not deployed)">${esc(ghost.service)}</span></td>
+        <td>${esc(ghost.stackName)}</td>
+        <td><span class="status-stopped" title="Profile '${esc(ghost.profile)}' is not selected for this deploy">profile: ${esc(ghost.profile)} (off)</span></td>
         <td>—</td>
         <td>Not deployed</td>
-        <td><span class="host-badge-small">${ghost.host}</span></td>
+        <td><span class="host-badge-small">${esc(ghost.host)}</span></td>
         <td>
-            <button class="btn btn-secondary btn-sm" onclick="showStackDetailsModal('${ghost.stackName}', '${ghost.composeFile}', '${ghost.host}')">
+            <button class="btn btn-secondary btn-sm" onclick="showStackDetailsModal(${jsArg(ghost.stackName)}, ${jsArg(ghost.composeFile)}, ${jsArg(ghost.host)})">
                 Open Stack to Enable
             </button>
         </td>
@@ -1100,12 +1100,12 @@ function renderContainersByHost(containers) {
         const hostDisplay = hostContainers[0]?.host_display || host;
         
         hostHeader.innerHTML = `
-            <h3>${hostDisplay}</h3>
+            <h3>${esc(hostDisplay)}</h3>
             <div class="stack-stats">
-                <span title="Container count">${stats.running}/${stats.total} running</span>
-                <span title="Total CPU usage">CPU: ${stats.cpu}%</span>
-                <span title="Total memory usage">Mem: ${stats.memory} MB</span>
-                <button class="btn btn-secondary btn-sm" onclick="showHostDetailsModal('${host}')">
+                <span title="Container count">${esc(stats.running)}/${esc(stats.total)} running</span>
+                <span title="Total CPU usage">CPU: ${esc(stats.cpu)}%</span>
+                <span title="Total memory usage">Mem: ${esc(stats.memory)} MB</span>
+                <button class="btn btn-secondary btn-sm" onclick="showHostDetailsModal(${jsArg(host)})">
                     🖥️
                 </button>
             </div>
@@ -1185,20 +1185,20 @@ function renderImageCard(image, container) {
 
     imageCard.innerHTML = `
         ${isBatchMode ? `
-            <input type="checkbox" class="image-select" data-image-id="${image.id}" data-image-host="${image.host || 'local'}"
+            <input type="checkbox" class="image-select" data-image-id="${esc(image.id)}" data-image-host="${esc(image.host || 'local')}"
                    ${isUsed ? 'disabled title="In use - cannot be removed"' : ''} onchange="updateImageBatchCount()">
         ` : ''}
         <div class="image-header">
-            <span class="image-name">${image.name}</span>
-            <span class="image-size">${image.size} MB</span>
-            <span class="host-badge-small">${hostDisplay}</span>
+            <span class="image-name">${esc(image.name)}</span>
+            <span class="image-size">${esc(image.size)} MB</span>
+            <span class="host-badge-small">${esc(hostDisplay)}</span>
         </div>
         <div class="image-body">
-            <div class="image-created">Created: ${image.created}</div>
-            <div class="image-tags">${image.tags.join(', ')}</div>
-            <div class="image-used-by">Used by: ${isUsed ? image.used_by.join(', ') : 'None'}</div>
+            <div class="image-created">Created: ${esc(image.created)}</div>
+            <div class="image-tags">${esc(image.tags.join(', '))}</div>
+            <div class="image-used-by">Used by: ${esc(isUsed ? image.used_by.join(', ') : 'None')}</div>
             <div class="actions">
-                <button onclick="removeImage('${image.id}', '${image.host}')" class="btn btn-error" ${isUsed ? 'disabled' : ''}>Remove</button>
+                <button onclick="removeImage(${jsArg(image.id)}, ${jsArg(image.host)})" class="btn btn-error" ${esc(isUsed ? 'disabled' : '')}>Remove</button>
             </div>
         </div>
     `;
@@ -1211,7 +1211,7 @@ function showHostDetailsModal(host) {
     modal.className = 'logs-modal';
     modal.innerHTML = `
         <div class="modal-header">
-            <h3>${host} Host Details</h3>
+            <h3>${esc(host)} Host Details</h3>
             <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
         </div>
         <div class="modal-content" style="padding: 1rem;">
@@ -1231,20 +1231,20 @@ function showHostDetailsModal(host) {
                 detailsContent.innerHTML = `
                     <div class="host-info">
                         <h4>System Information</h4>
-                        <div class="detail-row"><strong>Total Containers:</strong> ${data.total_containers}</div>
-                        <div class="detail-row"><strong>Running Containers:</strong> ${data.running_containers}</div>
-                        <div class="detail-row"><strong>CPU Cores:</strong> ${data.cpu_count}</div>
-                        <div class="detail-row"><strong>Total Memory:</strong> ${data.memory_total} MB</div>
-                        <div class="detail-row"><strong>Docker Version:</strong> ${data.docker_version}</div>
+                        <div class="detail-row"><strong>Total Containers:</strong> ${esc(data.total_containers)}</div>
+                        <div class="detail-row"><strong>Running Containers:</strong> ${esc(data.running_containers)}</div>
+                        <div class="detail-row"><strong>CPU Cores:</strong> ${esc(data.cpu_count)}</div>
+                        <div class="detail-row"><strong>Total Memory:</strong> ${esc(data.memory_total)} MB</div>
+                        <div class="detail-row"><strong>Docker Version:</strong> ${esc(data.docker_version)}</div>
                     </div>
                 `;
             } else {
-                detailsContent.innerHTML = `<p style="color: var(--accent-error);">Failed to load host details: ${data.message}</p>`;
+                detailsContent.innerHTML = `<p style="color: var(--accent-error);">Failed to load host details: ${esc(data.message)}</p>`;
             }
         })
         .catch(error => {
             const detailsContent = modal.querySelector('.host-details-content');
-            detailsContent.innerHTML = `<p style="color: var(--accent-error);">Error loading host details: ${error.message}</p>`;
+            detailsContent.innerHTML = `<p style="color: var(--accent-error);">Error loading host details: ${esc(error.message)}</p>`;
         });
 }
 
@@ -1348,7 +1348,7 @@ function renderSingleContainer(container, parentElement) {
         const remainingPorts = Object.keys(container.ports).length - 3;
         const portsText = remainingPorts > 0 ? `${portsList} +${remainingPorts} more` : portsList;
         
-        portsHtml = `<div class="container-ports" title="Port mappings">${portsText}</div>`;
+        portsHtml = `<div class="container-ports" title="Port mappings">${esc(portsText)}</div>`;
     } else {
         portsHtml = '<div class="container-ports" title="No exposed ports">No ports</div>';
     }
@@ -1358,24 +1358,24 @@ function renderSingleContainer(container, parentElement) {
 
     card.innerHTML = `
         <div class="container-header">
-            <span class="container-name" onclick="openCustomContainerURL('${container.id}', '${containerHost}')" title="${container.name}">${container.name}</span>
+            <span class="container-name" onclick="openCustomContainerURL(${jsArg(container.id)}, ${jsArg(containerHost)})" title="${esc(container.name)}">${esc(container.name)}</span>
         </div>
         
         <div class="container-meta">
             <div class="container-status-group">
-                <span class="host-badge-small">${hostDisplay}</span>
-                <span class="health-${health.level}" title="${health.tooltip}">${container.status}</span>
-                <span class="uptime-badge">${uptimeDisplay}</span>
+                <span class="host-badge-small">${esc(hostDisplay)}</span>
+                <span class="health-${esc(health.level)}" title="${esc(health.tooltip)}">${esc(container.status)}</span>
+                <span class="uptime-badge">${esc(uptimeDisplay)}</span>
             </div>
-            <button class="btn btn-primary btn-sm" onclick="showContainerPopup('${container.id}', '${container.name}', '${containerHost}')">⋯</button>
+            <button class="btn btn-primary btn-sm" onclick="showContainerPopup(${jsArg(container.id)}, ${jsArg(container.name)}, ${jsArg(containerHost)})">⋯</button>
         </div>
         
         <div class="container-ports">${portsHtml}</div>
         
         <div class="actions">
-            <button class="btn btn-success btn-sm" onclick="containerAction('${container.id}', 'start', '${containerHost}')" ${container.status === 'running' ? 'disabled' : ''}>Start</button>
-            <button class="btn btn-error btn-sm" onclick="containerAction('${container.id}', 'stop', '${containerHost}')" ${container.status !== 'running' ? 'disabled' : ''}>Stop</button>
-            <button class="btn btn-primary btn-sm" onclick="containerAction('${container.id}', 'restart', '${containerHost}')" ${container.status !== 'running' ? 'disabled' : ''}>Restart</button>
+            <button class="btn btn-success btn-sm" onclick="containerAction(${jsArg(container.id)}, 'start', ${jsArg(containerHost)})" ${esc(container.status === 'running' ? 'disabled' : '')}>Start</button>
+            <button class="btn btn-error btn-sm" onclick="containerAction(${jsArg(container.id)}, 'stop', ${jsArg(containerHost)})" ${esc(container.status !== 'running' ? 'disabled' : '')}>Stop</button>
+            <button class="btn btn-primary btn-sm" onclick="containerAction(${jsArg(container.id)}, 'restart', ${jsArg(containerHost)})" ${esc(container.status !== 'running' ? 'disabled' : '')}>Restart</button>
         </div>
     `;
 
@@ -1546,8 +1546,9 @@ function openCustomContainerURL(id) {
     fetch(`/api/container/${id}/custom_url`)
         .then(response => response.json())
         .then(data => {
-            if (data.status === 'success' && data.url) {
-                window.open(data.url, '_blank');
+            const safeUrl = data.status === 'success' && data.url ? safeHttpUrl(data.url) : null;
+            if (safeUrl) {
+                window.open(safeUrl, '_blank', 'noopener');
             } else {
                 openContainerPort(id);
             }
@@ -1791,47 +1792,47 @@ function showContainerPopup(id, name, host = 'local') {
         popup.className = 'logs-modal';
         popup.innerHTML = `
             <div class="modal-header">
-                <h3>${name} <span class="host-badge-small">${host}</span>${composeProject ? ` <span class="host-badge-small">${composeProject}</span>` : ''}</h3>
+                <h3>${esc(name)} <span class="host-badge-small">${esc(host)}</span>${composeProject ? ` <span class="host-badge-small">${esc(composeProject)}</span>` : ''}</h3>
                 <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
             </div>
 
             <div class="actions" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
-                <button class="btn btn-success" onclick="containerAction('${id}', 'start', '${host}')" ${isRunning ? 'disabled' : ''}>Start</button>
-                <button class="btn btn-error" onclick="containerAction('${id}', 'stop', '${host}')" ${!isRunning ? 'disabled' : ''}>Stop</button>
-                <button class="btn btn-primary" onclick="containerAction('${id}', 'restart', '${host}')" ${!isRunning ? 'disabled' : ''}>Restart</button>
+                <button class="btn btn-success" onclick="containerAction(${jsArg(id)}, 'start', ${jsArg(host)})" ${esc(isRunning ? 'disabled' : '')}>Start</button>
+                <button class="btn btn-error" onclick="containerAction(${jsArg(id)}, 'stop', ${jsArg(host)})" ${esc(!isRunning ? 'disabled' : '')}>Stop</button>
+                <button class="btn btn-primary" onclick="containerAction(${jsArg(id)}, 'restart', ${jsArg(host)})" ${esc(!isRunning ? 'disabled' : '')}>Restart</button>
             </div>
 
             ${composeService ? `<div class="container-properties-panel" style="margin-bottom: 1rem; padding: 0.75rem; background: rgba(128,128,128,0.08); border-radius: 6px;">
-                <div id="popup-properties-content" data-compose-file="${composeFile}" data-compose-project="${composeProject}" data-compose-service="${composeService}" data-host="${host}">
+                <div id="popup-properties-content" data-compose-file="${esc(composeFile)}" data-compose-project="${esc(composeProject)}" data-compose-service="${esc(composeService)}" data-host="${esc(host)}">
                     <p style="margin:0; font-size:0.85rem; color: var(--text-secondary);">Loading attributes…</p>
                 </div>
             </div>` : ''}
 
             <div class="container-details" style="margin-bottom: 1rem;">
                 <div class="detail-row">
-                    <strong>Stats:</strong> CPU: <span id="popup-cpu-${id}">Loading...</span>% | Memory: <span id="popup-memory-${id}">Loading...</span> MB
+                    <strong>Stats:</strong> CPU: <span id="popup-cpu-${esc(id)}">Loading...</span>% | Memory: <span id="popup-memory-${esc(id)}">Loading...</span> MB
                 </div>
                 <div class="detail-row">
-                    <strong>Ports:</strong> ${portsInfo}
+                    <strong>Ports:</strong> ${esc(portsInfo)}
                 </div>
             </div>
             <div style="margin-bottom: 1rem;">
                 <label>Tags (comma separated):</label>
-                <input type="text" id="container-tags-${id}" class="url-input" value="${tags.join(', ')}">
+                <input type="text" id="container-tags-${esc(id)}" class="url-input" value="${esc(tags.join(', '))}">
             </div>
             <div style="margin-bottom: 1rem;">
                 <label>Custom Launch URL:</label>
-                <input type="text" id="container-url-${id}" class="url-input" value="${customUrl}" placeholder="http://example.com:8080">
+                <input type="text" id="container-url-${esc(id)}" class="url-input" value="${esc(customUrl)}" placeholder="http://example.com:8080">
             </div>
             <div class="actions" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
-                <button class="btn btn-primary" onclick="saveContainerSettings('${id}', '${name}', '${host}')">Save Settings</button>
+                <button class="btn btn-primary" onclick="saveContainerSettings(${jsArg(id)}, ${jsArg(name)}, ${jsArg(host)})">Save Settings</button>
             </div>
             <div class="actions">
-                <button class="btn btn-primary" onclick="viewContainerLogs('${id}', '${host}')">Logs</button>
-                <button class="btn btn-primary" onclick="inspectContainer('${id}', '${host}')">Inspect</button>
-                <button class="btn btn-primary" onclick="execIntoContainer('${id}', '${name}', '${host}')">Terminal</button>
-                <button class="btn btn-primary" onclick="repullContainer('${id}', '${host}')">Repull</button>
-                <button class="btn btn-error" onclick="removeContainer('${id}', '${name}', '${host}')">Remove</button>
+                <button class="btn btn-primary" onclick="viewContainerLogs(${jsArg(id)}, ${jsArg(host)})">Logs</button>
+                <button class="btn btn-primary" onclick="inspectContainer(${jsArg(id)}, ${jsArg(host)})">Inspect</button>
+                <button class="btn btn-primary" onclick="execIntoContainer(${jsArg(id)}, ${jsArg(name)}, ${jsArg(host)})">Terminal</button>
+                <button class="btn btn-primary" onclick="repullContainer(${jsArg(id)}, ${jsArg(host)})">Repull</button>
+                <button class="btn btn-error" onclick="removeContainer(${jsArg(id)}, ${jsArg(name)}, ${jsArg(host)})">Remove</button>
             </div>
         `;
         document.body.appendChild(popup);
@@ -1888,24 +1889,24 @@ function loadPopupPropertiesPanel(popup, composeFile, composeProject, composeSer
                 profileAction = `<button class="btn btn-secondary btn-sm" id="popup-profile-btn">Set Active</button>`;
             } else {
                 profileLabel = owningProfiles.join(', ') || 'unknown';
-                profileAction = `<button class="btn btn-secondary btn-sm" onclick="document.querySelectorAll('.logs-modal').forEach(m=>m.remove()); showStackDetailsModal('${composeProject}', '${composeFile}', '${host}')">Manage in Stack</button>`;
+                profileAction = `<button class="btn btn-secondary btn-sm" onclick="document.querySelectorAll('.logs-modal').forEach(m=>m.remove()); showStackDetailsModal(${jsArg(composeProject)}, ${jsArg(composeFile)}, ${jsArg(host)})">Manage in Stack</button>`;
             }
         }
 
         const hostOptions = Object.keys(hostsData.hosts || { local: {} }).map(h =>
-            `<option value="${h}" ${h === host ? 'selected' : ''}>${h}</option>`
+            `<option value="${esc(h)}" ${esc(h === host ? 'selected' : '')}>${esc(h)}</option>`
         ).join('');
 
         content.innerHTML = `
             <div class="property-row" style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem; flex-wrap:wrap;">
                 <strong style="min-width:100px;">Profile:</strong>
-                <span>${profileLabel}</span>
+                <span>${esc(profileLabel)}</span>
                 ${profileAction}
             </div>
             <div class="property-row" style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem; flex-wrap:wrap;">
                 <strong style="min-width:100px;">Compose file:</strong>
-                <span style="font-size:0.85rem; word-break:break-all;">${composeFile.split('/').pop()}</span>
-                <button class="btn btn-secondary btn-sm" onclick="showMoveServiceDialog('${composeFile}', '${composeService}', '${host}')">Move to stack…</button>
+                <span style="font-size:0.85rem; word-break:break-all;">${esc(composeFile.split('/').pop())}</span>
+                <button class="btn btn-secondary btn-sm" onclick="showMoveServiceDialog(${jsArg(composeFile)}, ${jsArg(composeService)}, ${jsArg(host)})">Move to stack…</button>
             </div>
             <div class="property-row" style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
                 <strong style="min-width:100px;">Host:</strong>
@@ -2013,21 +2014,21 @@ function showMoveServiceDialog(composeFile, composeService, host) {
             modal.className = 'logs-modal';
             modal.innerHTML = `
                 <div class="modal-header">
-                    <h3>Move "${composeService}" to another stack</h3>
+                    <h3>Move "${esc(composeService)}" to another stack</h3>
                     <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
                 </div>
                 <div class="modal-content" style="padding: 1rem;">
                     <div style="margin-bottom: 1rem;">
                         <label>Target compose file:</label>
                         <select id="move-target-select" class="filter-select" style="width:100%; margin-top:0.25rem;">
-                            ${files.map(f => `<option value="${f}">${f}</option>`).join('')}
+                            ${files.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}
                             <option value="__new__">+ New file path…</option>
                         </select>
                         <input type="text" id="move-target-new" class="url-input" placeholder="e.g. myproject/docker-compose.yml" style="display:none; margin-top:0.5rem; width:100%;">
                     </div>
                     <div id="move-preview-result"></div>
                     <div class="actions" style="margin-top:1rem;">
-                        <button class="btn btn-primary" onclick="previewServiceMove('${composeFile}', '${composeService}', '${host}')">Preview Move</button>
+                        <button class="btn btn-primary" onclick="previewServiceMove(${jsArg(composeFile)}, ${jsArg(composeService)}, ${jsArg(host)})">Preview Move</button>
                         <button class="btn btn-secondary" onclick="this.closest('.logs-modal').remove()">Cancel</button>
                     </div>
                 </div>
@@ -2070,7 +2071,7 @@ function previewServiceMove(sourceFile, service, host) {
     .then(r => r.json())
     .then(data => {
         if (data.status !== 'success') {
-            resultDiv.innerHTML = `<p style="color: var(--accent-error);">${data.message}</p>`;
+            resultDiv.innerHTML = `<p style="color: var(--accent-error);">${esc(data.message)}</p>`;
             return;
         }
 
@@ -2078,7 +2079,7 @@ function previewServiceMove(sourceFile, service, host) {
             <div style="padding:0.75rem; background:rgba(255,193,7,0.15); border:1px solid #ffc107; border-radius:6px; margin:0.5rem 0;">
                 <strong>Warnings (not auto-fixed - review before confirming):</strong>
                 <ul style="margin:0.5rem 0 0 1.25rem; padding:0;">
-                    ${data.warnings.map(w => `<li>${w}</li>`).join('')}
+                    ${data.warnings.map(w => `<li>${esc(w)}</li>`).join('')}
                 </ul>
             </div>
         ` : '';
@@ -2087,23 +2088,23 @@ function previewServiceMove(sourceFile, service, host) {
             ${warningsHtml}
             <details open style="margin-bottom:0.5rem;">
                 <summary style="cursor:pointer;">Source file changes</summary>
-                <pre class="logs-content" style="max-height:200px; overflow:auto;">${data.source_diff || '(no changes shown)'}</pre>
+                <pre class="logs-content" style="max-height:200px; overflow:auto;">${esc(data.source_diff || '(no changes shown)')}</pre>
             </details>
             <details open>
                 <summary style="cursor:pointer;">Target file changes</summary>
-                <pre class="logs-content" style="max-height:200px; overflow:auto;">${data.target_diff || '(no changes shown)'}</pre>
+                <pre class="logs-content" style="max-height:200px; overflow:auto;">${esc(data.target_diff || '(no changes shown)')}</pre>
             </details>
             <label style="display:flex; align-items:center; gap:0.5rem; margin-top:0.75rem;">
                 <input type="checkbox" id="move-deploy-checkbox" checked>
                 Stop the old container and deploy on the new file
             </label>
-            <button class="btn btn-success" style="margin-top:0.5rem;" onclick="commitServiceMove('${sourceFile}', '${service}', '${targetFile}', '${data.confirm_token}')">
+            <button class="btn btn-success" style="margin-top:0.5rem;" onclick="commitServiceMove(${jsArg(sourceFile)}, ${jsArg(service)}, ${jsArg(targetFile)}, ${jsArg(data.confirm_token)})">
                 Confirm Move
             </button>
         `;
     })
     .catch(error => {
-        resultDiv.innerHTML = `<p style="color: var(--accent-error);">Failed to preview: ${error.message}</p>`;
+        resultDiv.innerHTML = `<p style="color: var(--accent-error);">Failed to preview: ${esc(error.message)}</p>`;
     });
 }
 
@@ -2143,14 +2144,14 @@ function execIntoContainer(id, name, host = 'local') {
     modal.className = 'logs-modal terminal-modal';
     modal.innerHTML = `
         <div class="modal-header">
-            <h3>Terminal: ${name} <span class="host-badge-small">${host}</span></h3>
-            <span class="close-x" onclick="closeTerminal('${id}')">×</span>
+            <h3>Terminal: ${esc(name)} <span class="host-badge-small">${esc(host)}</span></h3>
+            <span class="close-x" onclick="closeTerminal(${jsArg(id)})">×</span>
         </div>
         <div class="terminal-container">
-            <div id="terminal-${id}" class="terminal-output"></div>
+            <div id="terminal-${esc(id)}" class="terminal-output"></div>
             <div class="terminal-input-line">
-                <span class="terminal-prompt">root@${name}:~#</span>
-                <input type="text" id="terminal-input-${id}" class="terminal-input" 
+                <span class="terminal-prompt">root@${esc(name)}:~#</span>
+                <input type="text" id="terminal-input-${esc(id)}" class="terminal-input" 
                        placeholder="Enter command (e.g., ls -la)" autofocus>
             </div>
         </div>
@@ -2205,9 +2206,10 @@ function executeCommand(id, command, host = 'local') {
     .then(response => response.json())
     .then(result => {
         if (result.status === 'success') {
-            resultLine.innerHTML = result.output.replace(/\n/g, '<br>');
+            resultLine.textContent = result.output;
+            resultLine.style.whiteSpace = 'pre-wrap';
         } else {
-            resultLine.innerHTML = `<span class="error">${result.message || 'Command failed'}</span>`;
+            resultLine.innerHTML = `<span class="error">${esc(result.message || 'Command failed')}</span>`;
             
             // Add helpful suggestions for common errors
             if (result.output && result.output.includes('not found')) {
@@ -2231,7 +2233,7 @@ function executeCommand(id, command, host = 'local') {
         terminal.scrollTop = terminal.scrollHeight;
     })
     .catch(error => {
-        resultLine.innerHTML = `<span class="error">Error: ${error.message}</span>`;
+        resultLine.innerHTML = `<span class="error">Error: ${esc(error.message)}</span>`;
         terminal.scrollTop = terminal.scrollHeight;
     });
 }
@@ -2292,10 +2294,10 @@ async function viewContainerLogs(id, host = 'local') {
             modal.className = 'logs-modal';
             modal.innerHTML = `
                 <div class="modal-header">
-                    <h3>Logs for Container ${id} <span class="host-badge-small">${host}</span></h3>
+                    <h3>Logs for Container ${esc(id)} <span class="host-badge-small">${esc(host)}</span></h3>
                     <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
                 </div>
-                <div class="logs-content">${result.logs}</div>
+                <div class="logs-content">${esc(result.logs)}</div>
             `;
             document.body.appendChild(modal);
         } else {
@@ -2315,10 +2317,10 @@ async function inspectContainer(id, host = 'local') {
             modal.className = 'logs-modal';
             modal.innerHTML = `
                 <div class="modal-header">
-                    <h3>Inspect for Container ${id} <span class="host-badge-small">${host}</span></h3>
+                    <h3>Inspect for Container ${esc(id)} <span class="host-badge-small">${esc(host)}</span></h3>
                     <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
                 </div>
-                <div class="logs-content">${JSON.stringify(result.data, null, 2)}</div>
+                <div class="logs-content">${esc(JSON.stringify(result.data, null, 2))}</div>
             `;
             document.body.appendChild(modal);
         } else {
@@ -2948,7 +2950,7 @@ function showStackDetailsModal(stackName, composeFile, hostName = 'local') {
     modal.className = 'logs-modal';
     modal.innerHTML = `
         <div class="modal-header">
-            <h3>${stackName} Stack Details <span class="host-badge-small">${hostName}</span></h3>
+            <h3>${esc(stackName)} Stack Details <span class="host-badge-small">${esc(hostName)}</span></h3>
             <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
         </div>
         <div class="modal-content" style="padding: 1rem;">
@@ -2958,13 +2960,13 @@ function showStackDetailsModal(stackName, composeFile, hostName = 'local') {
             </div>
             <div class="stack-actions" style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
                 ${composeFile ? `
-                    <button class="btn btn-primary" onclick="document.querySelectorAll('.logs-modal').forEach(m => m.remove()); openComposeInEditor('${composeFile}')">
+                    <button class="btn btn-primary" onclick="document.querySelectorAll('.logs-modal').forEach(m => m.remove()); openComposeInEditor(${jsArg(composeFile)})">
                         Edit Compose File
                     </button>
-                    <button class="btn btn-success" onclick="composeActionWithHost('restart', '${composeFile}', '${hostName}')">
+                    <button class="btn btn-success" onclick="composeActionWithHost('restart', ${jsArg(composeFile)}, ${jsArg(hostName)})">
                         Restart
                     </button>
-                    <button class="btn btn-error" onclick="composeActionWithHost('down', '${composeFile}', '${hostName}')">
+                    <button class="btn btn-error" onclick="composeActionWithHost('down', ${jsArg(composeFile)}, ${jsArg(hostName)})">
                         Stop
                     </button>
                 ` : ''}
@@ -2993,16 +2995,16 @@ function showStackDetailsModal(stackName, composeFile, hostName = 'local') {
             detailsContent.innerHTML = `
                 <div class="stack-resources" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                     <div class="resource-section">
-                        <h4>Mounts (${resources.mounts.length})</h4>
+                        <h4>Mounts (${esc(resources.mounts.length)})</h4>
                         <div style="max-height: 200px; overflow-y: auto;">
                             ${bindMounts.length > 0 ? `
                                 <h5 style="margin: 0.5rem 0; font-size: 0.9rem;">Bind Mounts</h5>
                                 <ul style="list-style: none; padding: 0; margin: 0 0 1rem 0;">
                                     ${bindMounts.map(m => `
                                         <li style="padding: 0.25rem 0; color: var(--text-secondary); font-size: 0.85rem;">
-                                            <div style="font-weight: 500;">${m.container}</div>
+                                            <div style="font-weight: 500;">${esc(m.container)}</div>
                                             <div style="margin-left: 1rem; font-size: 0.8rem;">
-                                                ${m.source} → ${m.destination} (${m.mode})
+                                                ${esc(m.source)} → ${esc(m.destination)} (${esc(m.mode)})
                                             </div>
                                         </li>
                                     `).join('')}
@@ -3014,9 +3016,9 @@ function showStackDetailsModal(stackName, composeFile, hostName = 'local') {
                                 <ul style="list-style: none; padding: 0; margin: 0;">
                                     ${volumeMounts.map(m => `
                                         <li style="padding: 0.25rem 0; color: var(--text-secondary); font-size: 0.85rem;">
-                                            <div style="font-weight: 500;">${m.container}</div>
+                                            <div style="font-weight: 500;">${esc(m.container)}</div>
                                             <div style="margin-left: 1rem; font-size: 0.8rem;">
-                                                ${m.source} → ${m.destination} (${m.mode})
+                                                ${esc(m.source)} → ${esc(m.destination)} (${esc(m.mode)})
                                             </div>
                                         </li>
                                     `).join('')}
@@ -3029,12 +3031,12 @@ function showStackDetailsModal(stackName, composeFile, hostName = 'local') {
                         </div>
                     </div>
                     <div class="resource-section">
-                        <h4>Networks (${resources.networks.length})</h4>
+                        <h4>Networks (${esc(resources.networks.length)})</h4>
                         <ul style="list-style: none; padding: 0; margin: 0; max-height: 200px; overflow-y: auto;">
                             ${resources.networks.length > 0
                                 ? resources.networks.map(n => `
                                     <li style="padding: 0.25rem 0; color: var(--text-secondary); font-size: 0.85rem;">
-                                        ${n.name}
+                                        ${esc(n.name)}
                                         ${n.external ? `<span style="color: var(--accent-warning)"> • external</span>` : ''}
                                     </li>
                                 `).join('')
@@ -3050,8 +3052,8 @@ function showStackDetailsModal(stackName, composeFile, hostName = 'local') {
                             <div style="margin-bottom: 1rem;">
                                 <h4>Environment Configuration</h4>
                                 <p style="color: var(--text-secondary); font-size: 0.85rem;">
-                                    .env file: ${resources.envFile}
-                                    <button class="btn btn-primary btn-sm" style="margin-left: 1rem;" onclick="document.querySelectorAll('.logs-modal').forEach(m => m.remove()); openEnvInEditor('${resources.envFile}')">
+                                    .env file: ${esc(resources.envFile)}
+                                    <button class="btn btn-primary btn-sm" style="margin-left: 1rem;" onclick="document.querySelectorAll('.logs-modal').forEach(m => m.remove()); openEnvInEditor(${jsArg(resources.envFile)})">
                                         Edit .env
                                     </button>
                                 </p>
@@ -3060,13 +3062,13 @@ function showStackDetailsModal(stackName, composeFile, hostName = 'local') {
                         
                         ${resources.images.length > 0 ? `
                             <div>
-                                <h4>Images (${resources.images.length})</h4>
+                                <h4>Images (${esc(resources.images.length)})</h4>
                                 <ul style="list-style: none; padding: 0; margin: 0; max-height: 150px; overflow-y: auto;">
                                     ${resources.images.map(img => `
                                         <li style="padding: 0.25rem 0; color: var(--text-secondary); font-size: 0.85rem;">
-                                            ${img.name} 
-                                            <span style="color: var(--text-secondary);">• ${img.size} MB</span>
-                                            <span style="color: var(--text-secondary);">• ${img.created}</span>
+                                            ${esc(img.name)} 
+                                            <span style="color: var(--text-secondary);">• ${esc(img.size)} MB</span>
+                                            <span style="color: var(--text-secondary);">• ${esc(img.created)}</span>
                                         </li>
                                     `).join('')}
                                 </ul>
@@ -3081,7 +3083,7 @@ function showStackDetailsModal(stackName, composeFile, hostName = 'local') {
             const detailsContent = modal.querySelector('.stack-details-content');
             detailsContent.innerHTML = `
                 <p style="color: var(--accent-error);">Failed to load stack resources</p>
-                <p style="color: var(--text-secondary); font-size: 0.85rem;">${error.message || 'Unknown error'}</p>
+                <p style="color: var(--text-secondary); font-size: 0.85rem;">${esc(error.message || 'Unknown error')}</p>
             `;
         });
 }
@@ -3113,20 +3115,20 @@ function loadStackProfiles(modal, stackName, composeFile, hostName) {
                 const services = (data.profiles[name] || []).join(', ');
                 return `
                     <label class="profile-chip" style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.3rem 0.6rem; border-radius:999px; border:1px solid var(--border-color); cursor:pointer; font-size:0.85rem;">
-                        <input type="checkbox" data-profile="${name}" ${isActive ? 'checked' : ''}>
-                        ${name} <span style="color: var(--text-secondary);">(${services})</span>
+                        <input type="checkbox" data-profile="${esc(name)}" ${esc(isActive ? 'checked' : '')}>
+                        ${esc(name)} <span style="color: var(--text-secondary);">(${esc(services)})</span>
                     </label>
                 `;
             }).join('');
 
             const hostOptions = availableHosts.map(h =>
-                `<option value="${h}" ${h === deployHost ? 'selected' : ''}>${h}</option>`
+                `<option value="${esc(h)}" ${esc(h === deployHost ? 'selected' : '')}>${esc(h)}</option>`
             ).join('');
 
             container.innerHTML = `
                 <div class="stack-profiles-section" style="margin-bottom:1rem; padding:0.75rem; background:rgba(128,128,128,0.08); border-radius:6px;"
-                     data-source-file="${composeFile}" data-stack-name="${stackName}" data-deploy-host="${deployHost}"
-                     data-host-network-services="${(data.host_network_services || []).join(',')}">
+                     data-source-file="${esc(composeFile)}" data-stack-name="${esc(stackName)}" data-deploy-host="${esc(deployHost)}"
+                     data-host-network-services="${esc((data.host_network_services || []).join(','))}">
                     <h4 style="margin:0 0 0.5rem 0;">Host</h4>
                     <select class="filter-select stack-host-select" style="width:100%; margin-bottom:0.5rem;"
                             onchange="onStackHostChanged(this)">
@@ -3134,22 +3136,22 @@ function loadStackProfiles(modal, stackName, composeFile, hostName) {
                     </select>
                     ${isRemote ? `
                         <div style="padding:0.6rem; background:rgba(255,193,7,0.15); border:1px solid #ffc107; border-radius:6px; font-size:0.8rem; margin-bottom:0.75rem;">
-                            Bind-mount paths in this file are interpreted on <strong>${deployHost}</strong>'s filesystem, and images
-                            are pulled by <strong>${deployHost}</strong>. Named volumes are recommended over bind mounts for remote stacks.
-                            ${!data.deploy_host_connected ? `<br><strong style="color:#dc3545;">⚠ ${deployHost} is currently offline.</strong>` : ''}
+                            Bind-mount paths in this file are interpreted on <strong>${esc(deployHost)}</strong>'s filesystem, and images
+                            are pulled by <strong>${esc(deployHost)}</strong>. Named volumes are recommended over bind mounts for remote stacks.
+                            ${!data.deploy_host_connected ? `<br><strong style="color:#dc3545;">⚠ ${esc(deployHost)} is currently offline.</strong>` : ''}
                         </div>
                     ` : ''}
 
                     <h4 style="margin:0 0 0.5rem 0;">Profiles</h4>
                     <div style="font-size:0.85rem; color: var(--text-secondary); margin-bottom:0.5rem;">
-                        <strong>Always on:</strong> ${alwaysOn}
+                        <strong>Always on:</strong> ${esc(alwaysOn)}
                     </div>
                     ${profileNames.length ? `
                         <div class="profile-toggle-list" style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;">
                             ${chips}
                         </div>
                     ` : `<p style="font-size:0.85rem; color: var(--text-secondary); font-style: italic; margin:0 0 0.5rem 0;">No optional profiles defined for this stack.</p>`}
-                    <button class="btn btn-success btn-sm" onclick="deployStackProfiles(this, '${composeFile}', '${stackName}')">
+                    <button class="btn btn-success btn-sm" onclick="deployStackProfiles(this, ${jsArg(composeFile)}, ${jsArg(stackName)})">
                         Deploy
                     </button>
                 </div>
@@ -3257,15 +3259,15 @@ function showPortConflictDialog(errorResult, composeFile, stackName, host, profi
     const conflicts = errorResult.conflicts || [];
 
     const conflictRows = conflicts.map((c, i) => {
-        const heldBy = c.container_name ? `container "${c.container_name}"` : 'a process Composr can\'t identify (not a Docker container)';
+        const heldBy = c.container_name ? `container "${esc(c.container_name)}"` : 'a process Composr can\'t identify (not a Docker container)';
         const canChangePort = !!c.service && !!c.suggested_port;
         return `
             <div style="padding:0.6rem; border:1px solid var(--border-color); border-radius:6px; margin-bottom:0.5rem;">
-                <p style="margin:0 0 0.5rem 0;">Port <strong>${c.port}</strong> is in use by ${heldBy} on <strong>${host}</strong>.</p>
+                <p style="margin:0 0 0.5rem 0;">Port <strong>${esc(c.port)}</strong> is in use by ${heldBy} on <strong>${esc(host)}</strong>.</p>
                 ${canChangePort ? `
                     <button class="btn btn-primary btn-sm change-port-btn"
-                            data-service="${c.service}" data-old-port="${c.port}" data-new-port="${c.suggested_port}">
-                        Change port to ${c.suggested_port} & Retry
+                            data-service="${esc(c.service)}" data-old-port="${esc(c.port)}" data-new-port="${esc(c.suggested_port)}">
+                        Change port to ${esc(c.suggested_port)} & Retry
                     </button>
                 ` : '<p style="font-size:0.8rem; color: var(--text-secondary); margin:0;">Can\'t auto-suggest a port edit for this one - edit the compose file directly if needed.</p>'}
             </div>
@@ -3312,7 +3314,7 @@ function showPortConflictDialog(errorResult, composeFile, stackName, host, profi
                     <div style="margin-top:0.5rem;">
                         <label>Or deploy this stack elsewhere:</label>
                         <select id="port-conflict-host-select" class="filter-select" style="width:100%; margin-top:0.25rem;">
-                            ${candidates.map(c => `<option value="${c.host}">${c.host}${c.arch_warning ? ` (${c.arch_warning})` : ''}</option>`).join('')}
+                            ${candidates.map(c => `<option value="${esc(c.host)}">${esc(c.host)}${c.arch_warning ? ` (${esc(c.arch_warning)})` : ''}</option>`).join('')}
                         </select>
                         <button class="btn btn-secondary" id="deploy-elsewhere-btn" style="margin-top:0.5rem; width:100%;">
                             Deploy to Selected Host
@@ -3381,14 +3383,14 @@ function showHostOfflineDialog(errorResult, composeFile, stackName, profiles) {
                     <span class="close-x" onclick="this.closest('.logs-modal').remove()">×</span>
                 </div>
                 <div class="modal-content" style="padding: 1rem;">
-                    <p>${errorResult.message}</p>
+                    <p>${esc(errorResult.message)}</p>
                     <div class="actions" style="display:flex; flex-direction:column; gap:0.5rem; margin-top:1rem;">
-                        <button class="btn btn-primary" id="offline-retry-btn">Retry ${errorResult.host}</button>
+                        <button class="btn btn-primary" id="offline-retry-btn">Retry ${esc(errorResult.host)}</button>
                         ${connectedHosts.length ? `
                             <div>
                                 <label>Temporarily deploy elsewhere instead:</label>
                                 <select id="offline-fallback-host" class="filter-select" style="width:100%; margin-top:0.25rem;">
-                                    ${connectedHosts.map(h => `<option value="${h}">${h}</option>`).join('')}
+                                    ${connectedHosts.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('')}
                                 </select>
                                 <button class="btn btn-secondary" id="offline-fallback-btn" style="margin-top:0.5rem; width:100%;">
                                     Deploy to Selected Host
@@ -3700,12 +3702,12 @@ function renderContainersByStack(containers) {
             const stackHeader = document.createElement('div');
             stackHeader.className = 'stack-header';
             stackHeader.innerHTML = `
-                <h3>${stackName} <span class="host-badge-small">${hostDisplay}</span></h3>
+                <h3>${esc(stackName)} <span class="host-badge-small">${esc(hostDisplay)}</span></h3>
                 <div class="stack-stats">
-                    <span title="Container count">${stats.running}/${stats.total} running</span>
-                    <span title="Total CPU usage">CPU: ${stats.cpu}%</span>
-                    <span title="Total memory usage">Mem: ${stats.memory} MB</span>
-                    <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); showStackDetailsModal('${stackName}', '${composeFile || ''}', '${hostName}')">
+                    <span title="Container count">${esc(stats.running)}/${esc(stats.total)} running</span>
+                    <span title="Total CPU usage">CPU: ${esc(stats.cpu)}%</span>
+                    <span title="Total memory usage">Mem: ${esc(stats.memory)} MB</span>
+                    <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); showStackDetailsModal(${jsArg(stackName)}, ${jsArg(composeFile || '')}, ${jsArg(hostName)})">
                         🐳
                     </button>
                 </div>
@@ -4063,10 +4065,10 @@ function loadImages() {
             if (!images.length) {
                 const noImagesMsg = selectedHost ? `No images found on ${selectedHost}.` : 'No images found.';
                 if (imagesList) {
-                    imagesList.innerHTML = `<div class="no-containers">${noImagesMsg}</div>`;
+                    imagesList.innerHTML = `<div class="no-containers">${esc(noImagesMsg)}</div>`;
                 }
                 if (tableBody) {
-                    tableBody.innerHTML = `<tr><td colspan="7" class="no-containers">${noImagesMsg}</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="7" class="no-containers">${esc(noImagesMsg)}</td></tr>`;
                 }
                 return;
             }
@@ -4094,20 +4096,20 @@ function loadImages() {
                     const isUsed = image.used_by && image.used_by.length > 0;
                     const hostDisplay = image.host_display || image.host || 'local';
                     const checkboxHtml = isTableBatchMode ? `
-                        <input type="checkbox" class="image-select" data-image-id="${image.id}" data-image-host="${image.host || 'local'}"
+                        <input type="checkbox" class="image-select" data-image-id="${esc(image.id)}" data-image-host="${esc(image.host || 'local')}"
                                ${isUsed ? 'disabled title="In use - cannot be removed"' : ''} onchange="updateImageBatchCount()">
                     ` : '';
 
                     row.innerHTML = `
-                        <td class="image-name-cell">${checkboxHtml}${image.name}</td>
-                        <td class="image-tags-cell">${image.tags.join(', ')}</td>
-                        <td class="image-size-cell">${image.size} MB</td>
-                        <td class="image-created-cell">${image.created}</td>
-                        <td class="image-used-cell">${isUsed ? image.used_by.join(', ') : 'None'}</td>
-                        <td class="image-host-cell"><span class="host-badge-small">${hostDisplay}</span></td>
+                        <td class="image-name-cell">${checkboxHtml}${esc(image.name)}</td>
+                        <td class="image-tags-cell">${esc(image.tags.join(', '))}</td>
+                        <td class="image-size-cell">${esc(image.size)} MB</td>
+                        <td class="image-created-cell">${esc(image.created)}</td>
+                        <td class="image-used-cell">${esc(isUsed ? image.used_by.join(', ') : 'None')}</td>
+                        <td class="image-host-cell"><span class="host-badge-small">${esc(hostDisplay)}</span></td>
                         <td class="image-actions-cell">
-                            <button onclick="removeImage('${image.id}', '${image.host}')" 
-                                    class="btn btn-error btn-sm" ${isUsed ? 'disabled' : ''}>
+                            <button onclick="removeImage(${jsArg(image.id)}, ${jsArg(image.host)})" 
+                                    class="btn btn-error btn-sm" ${esc(isUsed ? 'disabled' : '')}>
                                 Remove
                             </button>
                         </td>
@@ -4129,7 +4131,7 @@ function loadImages() {
                     const hostDisplay = hostImages[0]?.host_display || host;
                     const hostHeader = document.createElement('div');
                     hostHeader.className = 'host-header';
-                    hostHeader.innerHTML = `<h4>${hostDisplay} (${hostImages.length} images)</h4>`;
+                    hostHeader.innerHTML = `<h4>${esc(hostDisplay)} (${esc(hostImages.length)} images)</h4>`;
                     if (imagesList) imagesList.appendChild(hostHeader);
                     
                     hostImages.forEach(image => {
@@ -4466,7 +4468,7 @@ function showModal(title, content) {
     modal.className = 'modal logs-modal';
     modal.innerHTML = `
         <div class="modal-header">
-            <h3>${title}</h3>
+            <h3>${esc(title)}</h3>
             <span class="close-x" onclick="closeModal()">×</span>
         </div>
         <div class="modal-body">${content}</div>
@@ -4486,21 +4488,21 @@ function showPersistentResult(operation, result, stackName = '') {
     
     const content = `
         <div style="padding: 20px; max-width: 600px;">
-            <div style="padding: 15px; border-radius: 6px; margin-bottom: 20px; background: ${isSuccess ? 'rgba(40, 167, 69, 0.2)' : 'rgba(220, 53, 69, 0.2)'}; border: 1px solid ${isSuccess ? '#28a745' : '#dc3545'}; color: ${isSuccess ? '#28a745' : '#dc3545'};">
-                <strong>${result.message || (isSuccess ? 'Operation completed successfully' : 'Operation failed')}</strong>
+            <div style="padding: 15px; border-radius: 6px; margin-bottom: 20px; background: ${esc(isSuccess ? 'rgba(40, 167, 69, 0.2)' : 'rgba(220, 53, 69, 0.2)')}; border: 1px solid ${esc(isSuccess ? '#28a745' : '#dc3545')}; color: ${esc(isSuccess ? '#28a745' : '#dc3545')};">
+                <strong>${esc(result.message || (isSuccess ? 'Operation completed successfully' : 'Operation failed'))}</strong>
             </div>
             
             ${result.output ? `
                 <div style="margin-bottom: 15px;">
                     <h4 style="margin: 0 0 10px 0; color: var(--text-secondary);">Command Output:</h4>
-                    <pre style="background: #1a1a1a; border: 1px solid #444; border-radius: 4px; padding: 12px; margin: 0; font-family: monospace; font-size: 12px; color: #fff; white-space: pre-wrap; max-height: 300px; overflow-y: auto;">${result.output}</pre>
+                    <pre style="background: #1a1a1a; border: 1px solid #444; border-radius: 4px; padding: 12px; margin: 0; font-family: monospace; font-size: 12px; color: #fff; white-space: pre-wrap; max-height: 300px; overflow-y: auto;">${esc(result.output)}</pre>
                 </div>
             ` : ''}
             
             ${result.error ? `
                 <div style="margin-bottom: 15px;">
                     <h4 style="margin: 0 0 10px 0; color: var(--text-secondary);">Error Details:</h4>
-                    <pre style="background: #1a1a1a; border: 1px solid #dc3545; border-radius: 4px; padding: 12px; margin: 0; font-family: monospace; font-size: 12px; color: #ff6b6b; white-space: pre-wrap; max-height: 300px; overflow-y: auto;">${result.error}</pre>
+                    <pre style="background: #1a1a1a; border: 1px solid #dc3545; border-radius: 4px; padding: 12px; margin: 0; font-family: monospace; font-size: 12px; color: #ff6b6b; white-space: pre-wrap; max-height: 300px; overflow-y: auto;">${esc(result.error)}</pre>
                 </div>
             ` : ''}
             

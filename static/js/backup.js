@@ -88,23 +88,23 @@ function updateBackupPreview(preview) {
     previewElement.innerHTML = `
         <div class="backup-preview-stats">
             <div class="backup-stat">
-                <span class="backup-stat-number">${preview.compose_files}</span>
+                <span class="backup-stat-number">${esc(preview.compose_files)}</span>
                 <span class="backup-stat-label">Compose</span>
             </div>
             <div class="backup-stat">
-                <span class="backup-stat-number">${preview.env_files}</span>
+                <span class="backup-stat-number">${esc(preview.env_files)}</span>
                 <span class="backup-stat-label">Env Files</span>
             </div>
             <div class="backup-stat">
-                <span class="backup-stat-number">${preview.containers}</span>
+                <span class="backup-stat-number">${esc(preview.containers)}</span>
                 <span class="backup-stat-label">Containers</span>
             </div>
             <div class="backup-stat">
-                <span class="backup-stat-number">${preview.bind_mounts ?? 0}</span>
+                <span class="backup-stat-number">${esc(preview.bind_mounts ?? 0)}</span>
                 <span class="backup-stat-label">Bind Mounts</span>
             </div>
         </div>
-        ${preview.bind_mounts ? `<p class="hint-text">Each mount is included only if it's under ${preview.volume_size_limit_mb}MB - actual count backed up may be lower.</p>` : ''}
+        ${preview.bind_mounts ? `<p class="hint-text">Each mount is included only if it's under ${esc(preview.volume_size_limit_mb)}MB - actual count backed up may be lower.</p>` : ''}
     `;
 }
 
@@ -242,22 +242,22 @@ function showBackupRestoreSuccess(result) {
         <div class="modal-content" style="padding: 1rem;">
             <div class="success-section">
                 <h4>Backup Information</h4>
-                <p><strong>Name:</strong> ${result.backup_info.name}</p>
-                <p><strong>Created:</strong> ${new Date(result.backup_info.created).toLocaleString()}</p>
-                <p><strong>Original Host:</strong> ${result.backup_info.host}</p>
-                <p><strong>Containers:</strong> ${result.backup_info.container_count}</p>
+                <p><strong>Name:</strong> ${esc(result.backup_info.name)}</p>
+                <p><strong>Created:</strong> ${esc(new Date(result.backup_info.created).toLocaleString())}</p>
+                <p><strong>Original Host:</strong> ${esc(result.backup_info.host)}</p>
+                <p><strong>Containers:</strong> ${esc(result.backup_info.container_count)}</p>
             </div>
             
             <div class="restore-summary">
                 <h4>Restored Items</h4>
                 <ul>
-                    <li><strong>${result.restored.compose_files}</strong> compose files</li>
-                    <li><strong>${result.restored.env_files}</strong> environment files</li>
-                    <li><strong>${result.restored.container_metadata}</strong> container settings (tags & URLs)</li>
-                    ${result.restored.volume_data !== undefined ? `<li><strong>${result.restored.volume_data}</strong> config/volume mount(s) written back to their host paths</li>` : ''}
+                    <li><strong>${esc(result.restored.compose_files)}</strong> compose files</li>
+                    <li><strong>${esc(result.restored.env_files)}</strong> environment files</li>
+                    <li><strong>${esc(result.restored.container_metadata)}</strong> container settings (tags & URLs)</li>
+                    ${result.restored.volume_data !== undefined ? `<li><strong>${esc(result.restored.volume_data)}</strong> config/volume mount(s) written back to their host paths</li>` : ''}
                 </ul>
                 ${result.restored.volume_data_failed && result.restored.volume_data_failed.length ? `
-                <p class="hint-text">⚠️ ${result.restored.volume_data_failed.length} volume mount(s) failed to restore: ${result.restored.volume_data_failed.map(f => f.destination).join(', ')}</p>
+                <p class="hint-text">⚠️ ${esc(result.restored.volume_data_failed.length)} volume mount(s) failed to restore: ${esc(result.restored.volume_data_failed.map(f => f.destination).join(', '))}</p>
                 ` : ''}
             </div>
             
@@ -316,8 +316,8 @@ function updateBackupHistoryDisplay() {
             <h4>Last Backup</h4>
             <div class="last-backup-info">
                 <div class="last-backup-details">
-                    <span class="last-backup-name">${lastBackup.name}</span>
-                    <span class="last-backup-date">${new Date(lastBackup.created).toLocaleString()}</span>
+                    <span class="last-backup-name">${esc(lastBackup.name)}</span>
+                    <span class="last-backup-date">${esc(new Date(lastBackup.created).toLocaleString())}</span>
                 </div>
             </div>
         `;

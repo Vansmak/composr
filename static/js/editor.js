@@ -313,7 +313,7 @@ function showEnvCreationModal(envContent) {
             </div>
             <div class="form-group">
                 <label for="extracted-env-content">Environment variables:</label>
-                <textarea id="extracted-env-content" style="width: 100%; height: 300px; font-family: monospace;">${envContent}</textarea>
+                <textarea id="extracted-env-content" style="width: 100%; height: 300px; font-family: monospace;">${esc(envContent)}</textarea>
             </div>
             <div class="form-actions" style="display: flex; gap: 1rem; justify-content: flex-end; margin-top: 1rem;">
                 <button class="btn btn-secondary" onclick="this.closest('.logs-modal').remove()">Cancel</button>
@@ -699,7 +699,7 @@ function handlePartialSuccess(projectName, composeFile, deployError) {
             <div class="success-section" style="padding: 1rem; background: var(--success-bg, #d4edda); border-radius: 4px; margin-bottom: 1rem;">
                 <h4 style="color: var(--success-color, #155724); margin: 0 0 0.5rem 0;">✅ Project Created Successfully</h4>
                 <p style="margin: 0; color: var(--success-color, #155724);">
-                    Project <strong>${projectName}</strong> has been created with all files in place.
+                    Project <strong>${esc(projectName)}</strong> has been created with all files in place.
                 </p>
             </div>
             
@@ -715,15 +715,15 @@ function handlePartialSuccess(projectName, composeFile, deployError) {
                     <li>Volume mount path issues</li>
                 </ul>
                 <div style="margin-top: 0.5rem; padding: 0.5rem; background: rgba(0,0,0,0.1); border-radius: 3px; font-family: monospace; font-size: 0.85rem; word-break: break-word;">
-                    ${deployError}
+                    ${esc(deployError)}
                 </div>
             </div>
             
             <div class="actions" style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-                <button class="btn btn-primary" onclick="openProjectInEditor('${composeFile}'); this.closest('.logs-modal').remove();">
+                <button class="btn btn-primary" onclick="openProjectInEditor(${jsArg(composeFile)}); this.closest('.logs-modal').remove();">
                     Edit Compose File
                 </button>
-                <button class="btn btn-success" onclick="retryDeployment('${composeFile}'); this.closest('.logs-modal').remove();">
+                <button class="btn btn-success" onclick="retryDeployment(${jsArg(composeFile)}); this.closest('.logs-modal').remove();">
                     Retry Deployment
                 </button>
                 <button class="btn btn-secondary" onclick="this.closest('.logs-modal').remove(); returnToComposeFiles();">

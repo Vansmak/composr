@@ -8,11 +8,7 @@
 let composeFormCurrentService = null;
 let composeFormServiceData = null;
 
-function escapeHtml(value) {
-    const div = document.createElement('div');
-    div.textContent = value == null ? '' : String(value);
-    return div.innerHTML;
-}
+// escapeHtml() comes from security.js (escapes quotes too, unlike the old local copy).
 
 // --- View switching (Services / Raw YAML tabs) ---
 
@@ -125,7 +121,7 @@ function loadComposeServicePicker(file, preserveForm = false) {
                     <span class="compose-service-card-image">${escapeHtml(svc.image || 'no image set')}</span>
                     <span class="compose-service-card-meta">
                         ${svc.restart ? `<span class="compose-service-badge">${escapeHtml(svc.restart)}</span>` : ''}
-                        ${svc.port_count ? `<span class="compose-service-badge">${svc.port_count} port${svc.port_count === 1 ? '' : 's'}</span>` : ''}
+                        ${svc.port_count ? `<span class="compose-service-badge">${esc(svc.port_count)} port${esc(svc.port_count === 1 ? '' : 's')}</span>` : ''}
                     </span>
                 </button>
             `).join('');

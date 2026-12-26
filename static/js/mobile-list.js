@@ -84,7 +84,7 @@ function renderMobileGroupList(containers, container, keyFn) {
         row.className = 'mobile-stack-row';
         row.innerHTML = `
             <span class="mobile-stack-row-name">${mobileEscape(key)}</span>
-            <span class="mobile-stack-row-meta">${running}/${group.length} running</span>
+            <span class="mobile-stack-row-meta">${esc(running)}/${esc(group.length)} running</span>
             <span class="mobile-row-chevron">›</span>
         `;
         row.addEventListener('click', () => {
@@ -150,7 +150,7 @@ function renderMobileContainerRow(c, { showHost = true, showStack = true } = {})
     row.innerHTML = `
         <div class="mobile-container-row-main">
             <span class="mobile-container-row-name">${mobileEscape(c.name)}</span>
-            <span class="health-${health.level}">${mobileEscape(c.status)}</span>
+            <span class="health-${esc(health.level)}">${mobileEscape(c.status)}</span>
         </div>
         ${metaParts.length ? `<div class="mobile-container-row-meta">${metaParts.join(' · ')}</div>` : ''}
     `;
