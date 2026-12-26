@@ -91,6 +91,32 @@ def csrf_protect():
                        f"(Origin={request.headers.get('Origin')!r})")
         return jsonify({'status': 'error', 'message': 'Request rejected: missing CSRF header. Reload the page and try again.'}), 403
 
+# Response headers that limit what injected markup could do even if an escaping
+# bug slips through. 'unsafe-inline' is still needed for script because the UI
+# uses inline onclick handlers throughout; the policy still blocks loading
+# script from other hosts, sending data anywhere but Composr itself
+# (connect-src/form-action), plugins, <base> hijacking and framing.
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+    "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+    "img-src 'self' data:",
+    "font-src 'self' data: https://cdnjs.cloudflare.com",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+])
+
+@app.after_request
+def set_security_headers(response):
+    response.headers.setdefault('Content-Security-Policy', CONTENT_SECURITY_POLICY)
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    response.headers.setdefault('Referrer-Policy', 'same-origin')
+    return response
+
 # In-memory login throttle, keyed by remote_addr. Note this is only as accurate as
 # request.remote_addr - behind a reverse proxy (e.g. Caddy) that doesn't forward the
 # real client IP, all requests share one bucket, which still stops a single brute-force
