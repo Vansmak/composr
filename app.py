@@ -27,7 +27,7 @@ from functions import (
     diagnose_docker_failure, check_deploy_port_conflicts, compute_desired_active_services,
     change_service_port, get_host_port_map, suggest_free_port, get_host_network_services,
     get_service_summaries, get_service_fields, set_service_fields,
-    backup_bind_mount_data
+    backup_bind_mount_data, resolve_volume_restore_paths, safe_backup_name
 )
 
 
@@ -799,7 +799,8 @@ def restore_backup():
             # Copy backup compose file to compose directory for reference
             backup_compose_src = os.path.join(extract_dir, 'backup-compose.yml')
             if os.path.exists(backup_compose_src):
-                backup_compose_dst = os.path.join(COMPOSE_DIR, f"backup-{backup_metadata['backup_info']['name']}.yml")
+                backup_name = safe_backup_name(backup_metadata.get('backup_info', {}).get('name'))
+                backup_compose_dst = os.path.join(COMPOSE_DIR, f"backup-{backup_name}.yml")
                 shutil.copy2(backup_compose_src, backup_compose_dst)
 
             # Restore bind-mounted config/volume data, only if explicitly requested -
@@ -807,11 +808,24 @@ def restore_backup():
             volume_data_restored = []
             volume_data_failed = []
             if restore_volume_data:
+                # Only paths that are bind-mounted into a container on this host right
+                # now are valid destinations - see resolve_volume_restore_paths.
+                allowed_dests = set()
+                local_client = host_manager.get_client('local')
+                if local_client is not None:
+                    for c in local_client.containers.list(all=True):
+                        for mount in c.attrs.get('Mounts', []):
+                            if mount.get('Type') == 'bind' and mount.get('Source'):
+                                allowed_dests.add(os.path.normpath(mount['Source']))
+
                 for entry in backup_metadata.get('volume_data', []):
                     if not entry.get('included') or not entry.get('archive_path'):
                         continue
-                    archive_src = os.path.join(extract_dir, entry['archive_path'])
-                    dest = entry['source']
+                    try:
+                        archive_src, dest = resolve_volume_restore_paths(entry, extract_dir, allowed_dests)
+                    except ValueError as e:
+                        volume_data_failed.append({'destination': str(entry.get('source', '')), 'reason': str(e)})
+                        continue
                     if not os.path.exists(archive_src):
                         volume_data_failed.append({'destination': dest, 'reason': 'archived data missing from zip'})
                         continue

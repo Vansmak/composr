@@ -1446,6 +1446,40 @@ def backup_bind_mount_data(source, dest_root, limit_bytes):
     except OSError as e:
         return {'included': False, 'size_bytes': size_bytes, 'reason': f'copy failed: {e}'}
 
+
+def resolve_volume_restore_paths(entry, extract_dir, allowed_dests):
+    """Validate one backup-metadata 'volume_data' entry before restoring it.
+
+    The metadata comes from an uploaded zip, so both of its paths are untrusted:
+    - archive_path must stay inside the zip's extracted volumes/ directory (an
+      absolute or '../' path would copy an arbitrary host file into place);
+    - source (the restore destination) must be a clean absolute path that is
+      currently bind-mounted into a container on this host, so a crafted backup
+      can't write to /etc, /root, the Docker socket's directory, etc.
+
+    Returns (archive_src, dest). Raises ValueError with a user-facing reason.
+    """
+    archive_path = entry.get('archive_path') or ''
+    dest = entry.get('source') or ''
+
+    volumes_root = os.path.realpath(os.path.join(extract_dir, 'volumes'))
+    archive_src = os.path.realpath(os.path.join(extract_dir, archive_path))
+    if not archive_src.startswith(volumes_root + os.sep):
+        raise ValueError('archive path points outside the backup')
+
+    if not os.path.isabs(dest) or os.path.normpath(dest) != dest or dest == '/':
+        raise ValueError('restore path is not a clean absolute path')
+    if dest not in allowed_dests:
+        raise ValueError('not a bind mount of any current container on this host - '
+                         'deploy the stack first, then restore again')
+    return archive_src, dest
+
+
+def safe_backup_name(name):
+    """Reduce a backup name to characters that are safe in a single file name."""
+    cleaned = re.sub(r'[^A-Za-z0-9_.-]', '_', str(name or '')).strip('.')
+    return cleaned or 'restored'
+
 if __name__ == '__main__':
     # Sanity check for is_path_within_allowed_dirs / resolve_compose_file_path
     # containment (REVIEW.md B3/S3). Run directly: python3 functions.py

@@ -257,7 +257,7 @@ function showBackupRestoreSuccess(result) {
                     ${result.restored.volume_data !== undefined ? `<li><strong>${esc(result.restored.volume_data)}</strong> config/volume mount(s) written back to their host paths</li>` : ''}
                 </ul>
                 ${result.restored.volume_data_failed && result.restored.volume_data_failed.length ? `
-                <p class="hint-text">⚠️ ${esc(result.restored.volume_data_failed.length)} volume mount(s) failed to restore: ${esc(result.restored.volume_data_failed.map(f => f.destination).join(', '))}</p>
+                <p class="hint-text">⚠️ ${esc(result.restored.volume_data_failed.length)} volume mount(s) failed to restore: ${esc(result.restored.volume_data_failed.map(f => f.reason ? `${f.destination} (${f.reason})` : f.destination).join(', '))}</p>
                 ` : ''}
             </div>
             
